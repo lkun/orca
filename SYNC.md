@@ -115,13 +115,14 @@ git push origin "v<upstream-version>-occ.<n>"
 
 ## 常见失败
 
-| 现象 | 处理 |
-|---|---|
-| `packaged bytes do not match ...plugin` | 插件哈希没刷新；确认 `apply.mjs` 的 hash 刷新段执行，重跑同步 |
-| `pnpm install` 改 lockfile | 正常，`git add` 后 amend 进同步提交 |
-| git 报 `could not read Username` | 代理或认证问题；`gh auth status`，代理改 `7897` |
-| `git worktree` 残留 | `git worktree prune`，再重跑 |
-| 上游改了 relay 协议 | 检查 `scripts/occ-rebrand/apply.mjs` 的恢复常量列表，补新 wire 字符串 |
+| 现象                                    | 处理                                                                                                                                                                                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packaged bytes do not match ...plugin` | 插件哈希没刷新；确认 `apply.mjs` 的 hash 刷新段执行，重跑同步                                                                                                                                                                                 |
+| `pnpm install` 改 lockfile              | 正常，`git add` 后 amend 进同步提交                                                                                                                                                                                                           |
+| git 报 `could not read Username`        | 代理或认证问题；`gh auth status`，代理改 `7897`                                                                                                                                                                                               |
+| git worktree 残留                       | `git worktree prune`，再重跑                                                                                                                                                                                                                  |
+| 上游改了 relay 协议                     | 检查 `scripts/occ-rebrand/apply.mjs` 的恢复常量列表，补新 wire 字符串                                                                                                                                                                         |
+| 手机官方壳报 `page-ready-deadline`      | 页面读桥双语补丁丢了；apply.mjs 会打印 `fork bridge patch applied: 1`，若打印 `NOT applied` 说明上游改了读桥函数形状，需手动跟进修 apply.mjs（2026-12-03 发生过一次：同步洗掉 `occBridge ?? orcaBridge`，手机「应用已加载，但未能完成启动」） |
 
 ## 只拿单个修复
 

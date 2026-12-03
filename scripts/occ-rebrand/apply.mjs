@@ -145,6 +145,49 @@ for (const rel of files) {
   }
 }
 
+// Fork patch: stock Orca shells inject window.orcaBridge while renamed fork
+// bundles read occBridge, so a single-name reader bricks page-ready on stock
+// phones (page-ready-deadline). Anchor on the exported reader, not the path,
+// to survive upstream file moves; warn loudly when the anchor disappears.
+const CHANNEL_SCOPE =
+  'const scope: typeof globalThis & { occBridge?: OCCBridgePageChannel } = globalThis'
+const CHANNEL_SCOPE_BOTH =
+  'const scope: typeof globalThis & { occBridge?: OCCBridgePageChannel; orcaBridge?: OCCBridgePageChannel } = globalThis'
+const CHANNEL_READ = 'const channel = scope.occBridge\n'
+const CHANNEL_READ_BOTH = 'const channel = scope.occBridge ?? scope.orcaBridge\n'
+let bridgeAnchorSeen = false
+let bridgePatched = 0
+for (const rel of files) {
+  if (!rel.startsWith('mobile/src/') || !rel.endsWith('.ts') || rel.endsWith('.test.ts')) {
+    continue
+  }
+  const abs = path.join(target, rel)
+  let text
+  try {
+    text = fs.readFileSync(abs, 'utf8')
+  } catch {
+    continue
+  }
+  if (!text.includes('export function readOCCBridgePageChannel')) {
+    continue
+  }
+  bridgeAnchorSeen = true
+  const next = text
+    .replace(CHANNEL_SCOPE, CHANNEL_SCOPE_BOTH)
+    .replace(CHANNEL_READ, CHANNEL_READ_BOTH)
+  if (next !== text) {
+    fs.writeFileSync(abs, next)
+    bridgePatched++
+  }
+}
+if (!bridgeAnchorSeen) {
+  console.warn(
+    'fork bridge patch NOT applied: readOCCBridgePageChannel missing under mobile/src — upstream moved/renamed it; update the anchor here'
+  )
+} else {
+  console.log(`fork bridge patch applied: ${bridgePatched}`)
+}
+
 // Plugin tree hashes cover file names and bytes, so refresh them after the rename.
 const pluginIndex = path.join(target, 'resources/plugins/launch/bundled-plugins.json')
 if (fs.existsSync(pluginIndex)) {
