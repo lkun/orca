@@ -142,6 +142,10 @@ git push origin "v<upstream-version>-occ.<n>"
 - 配对 scheme 的**解析侧**裸 scheme 检查（URL 形态 `occ://pair` 之外的第二形态，2026-12-03 曾漏）：构建端（`encodePairingOffer` 生成 `orca://pair?code=…`）与解析端必须字面量一致，解析点共三处——`src/shared/remote-runtime/pairing/pairing.ts`（`decodePairingOffer`/`parsePairingCode`，replacements 裸 scheme 两条规则恢复）、`src/renderer/src/web/pairing/web-pairing.ts`（浏览器配对页，fork patch）、`mobile/src/pairing/pairing.ts`（手机粘贴/扫码解析，fork patch）。任一处保持 `occ:` 都会让该端拒绝所有合法 offer
 - fork patch 现共四个：bridge 双读、page-storage 键、client-identity 占位符、pairing scheme 解析侧（`PAIRING_SCHEME_FILES`，锚 `parseWebPairingInput` / `decodePairingUrl`）
 
+**三形态恢复原则**：恢复 wire 字面量必须配齐全部出现形态——URL 形态（`occ://pair`）、裸 scheme（`'occ:'` 比较、`startsWith('occ://')` 前缀检查）、正则转义（`^occ:\/\/`）。只恢复一种形态会留下构建/解析分裂（2026-12-03 第四起事故根因：URL 形态早恢复、解析侧裸 scheme 检查漏恢复）。
+
+**同步后必跑**：`node scripts/occ-rebrand/audit-wire.mjs` 必须输出 `wire audit clean`（exit 0）。Layer 1 硬断言四起事故不变量（存储键 ≥19 `orca:`、桥双读、身份占位符、配对三文件无 `occ:` 残留 + encode 产 `orca://pair`）；Layer 2 全仓扫描 wire 形态字面量，白名单外命中即红。维护：新事故修完后补一条 Layer 1 断言；fork-internal 命中加入白名单必须写明理由。
+
 rebrand 只改品牌呈现（UI 文案、包名、图标），不改协议与存储键。
 
 ## 打包陷阱：桌面服务的是 App 内嵌副本，不是 `out/mobile-web`

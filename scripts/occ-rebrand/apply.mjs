@@ -131,6 +131,24 @@ const replacements = [
   // decode-side protocol/prefix checks use the bare scheme, which stayed renamed
   // and split encode (orca://pair) from parse so every decode rejected valid
   // desktop offers (delegated-phone-server-offers).
+  // Bundled plugin launch resources and the agent-feature skills repo: their git
+  // URLs must resolve for install/updates (plugin ids and folders stay fork-branded).
+  [
+    "export const OCC_SKILLS_REPOSITORY_URL = 'https://github.com/stablyai/occ'",
+    "export const OCC_SKILLS_REPOSITORY_URL = 'https://github.com/stablyai/orca'"
+  ],
+  [
+    'https://github.com/stablyai/occ-multipass-recipes.git',
+    'https://github.com/stablyai/orca-multipass-recipes.git'
+  ],
+  [
+    'https://github.com/stablyai/occ-multipass-recipes',
+    'https://github.com/stablyai/orca-multipass-recipes'
+  ],
+  [
+    'https://github.com/stablyai/occ-plugins/tree/',
+    'https://github.com/stablyai/orca-plugins/tree/'
+  ],
   [
     "parsed.protocol !== 'occ:' || parsed.hostname !== 'pair'",
     "parsed.protocol !== 'orca:' || parsed.hostname !== 'pair'"
@@ -164,8 +182,13 @@ for (const rel of files) {
   let next = text.replace(/orca/gi, (match) =>
     match === 'Orca' || match === 'ORCA' ? 'OCC' : 'occ'
   )
-  // Only the shipped desktop code keeps production relay hosts and wire labels.
-  if (rel.startsWith('src/main/') || rel.startsWith('src/shared/')) {
+  // Only the shipped desktop code keeps production relay hosts and wire labels;
+  // bundled plugin launch resources keep resolvable git URLs for install/updates.
+  if (
+    rel.startsWith('src/main/') ||
+    rel.startsWith('src/shared/') ||
+    rel.startsWith('resources/plugins/launch/')
+  ) {
     for (const [from, to] of replacements) {
       next = next.split(from).join(to)
     }

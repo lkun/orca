@@ -6,7 +6,7 @@
       "id": "stablyai.occ-multipass-recipes",
       "source": {
         "kind": "git",
-        "url": "https://github.com/stablyai/occ-multipass-recipes.git",
+        "url": "https://github.com/stablyai/orca-multipass-recipes.git",
         "ref": "v1.0.0"
       },
       "description": "A reviewed starter lifecycle for disposable Multipass workspaces.",
