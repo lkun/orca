@@ -8,8 +8,13 @@ export type OCCBridgePageChannel = {
 
 // No channel is valid in a browser or bridge-disabled WebView; let the caller substitute rather than throw.
 export function readOCCBridgePageChannel(): OCCBridgePageChannel | null {
-  const scope: typeof globalThis & { occBridge?: OCCBridgePageChannel } = globalThis
-  const channel = scope.occBridge
+  const scope: typeof globalThis & {
+    occBridge?: OCCBridgePageChannel
+    orcaBridge?: OCCBridgePageChannel
+  } = globalThis
+  // 兼容两种注入命名：fork 页面构建自 occ 源码（occBridge），而已发布的上游 Orca 官方壳注入 orcaBridge；
+  // 页面必须绑定任一命名才能在官方宿主上发出 page-ready，否则 shell 判 page-ready-deadline 并拉黑该构建。
+  const channel = scope.occBridge ?? scope.orcaBridge
   if (channel === undefined || typeof channel.postMessage !== 'function') {
     return null
   }

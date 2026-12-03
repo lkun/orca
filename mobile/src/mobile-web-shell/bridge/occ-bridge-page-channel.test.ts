@@ -5,8 +5,8 @@ import {
   type OCCBridgePageChannel
 } from './occ-bridge-page-channel'
 
-function installChannel(channel: unknown): void {
-  Object.defineProperty(globalThis, 'occBridge', { value: channel, configurable: true })
+function installChannel(channel: unknown, name: 'occBridge' | 'orcaBridge' = 'occBridge'): void {
+  Object.defineProperty(globalThis, name, { value: channel, configurable: true })
 }
 
 function createChannel(): OCCBridgePageChannel {
@@ -15,6 +15,7 @@ function createChannel(): OCCBridgePageChannel {
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, 'occBridge')
+  Reflect.deleteProperty(globalThis, 'orcaBridge')
 })
 
 describe('the page channel the shell installs', () => {
@@ -31,6 +32,20 @@ describe('the page channel the shell installs', () => {
     const channel = createChannel()
     installChannel(channel)
     expect(readOCCBridgePageChannel()).toBe(channel)
+  })
+
+  it('falls back to the upstream orcaBridge that released shells inject, so fork pages run on stock hosts', () => {
+    const channel = createChannel()
+    installChannel(channel, 'orcaBridge')
+    expect(readOCCBridgePageChannel()).toBe(channel)
+  })
+
+  it('prefers occBridge when both generations are installed', () => {
+    const forked = createChannel()
+    const stock = createChannel()
+    installChannel(forked)
+    installChannel(stock, 'orcaBridge')
+    expect(readOCCBridgePageChannel()).toBe(forked)
   })
 })
 
