@@ -238,6 +238,46 @@ for (const rel of files) {
 }
 console.log(`fork page-storage wire patch applied: ${storagePatched}`)
 
+// Fork patch: the page client identity placeholder crosses the page<->shell boundary
+// as a wire literal. The stock shell's compiled host substitutes params.client.id
+// only when it equals the upstream placeholder; a renamed placeholder is forwarded
+// unsubstituted, the desktop's mobileOwner check (`context.clientId === params.client.id`)
+// fails, and every terminal input send is refused (delivery-unconfirmed toast on
+// every keystroke). Anchor on the exported constant, not the path, to survive
+// upstream file moves; warn loudly when the anchor disappears.
+const CLIENT_IDENTITY_DECL = "export const BRIDGE_PAGE_CLIENT_ID = 'occ-page-client'"
+const CLIENT_IDENTITY_DECL_UPSTREAM = "export const BRIDGE_PAGE_CLIENT_ID = 'orca-page-client'"
+let identityAnchorSeen = false
+let identityPatched = 0
+for (const rel of files) {
+  if (!rel.startsWith('mobile/src/') || !rel.endsWith('.ts') || rel.endsWith('.test.ts')) {
+    continue
+  }
+  const abs = path.join(target, rel)
+  let text
+  try {
+    text = fs.readFileSync(abs, 'utf8')
+  } catch {
+    continue
+  }
+  if (!text.includes('export const BRIDGE_PAGE_CLIENT_ID')) {
+    continue
+  }
+  identityAnchorSeen = true
+  const next = text.replace(CLIENT_IDENTITY_DECL, CLIENT_IDENTITY_DECL_UPSTREAM)
+  if (next !== text) {
+    fs.writeFileSync(abs, next)
+    identityPatched++
+  }
+}
+if (!identityAnchorSeen) {
+  console.warn(
+    'fork client-identity patch NOT applied: BRIDGE_PAGE_CLIENT_ID missing under mobile/src — upstream moved/renamed it; update the anchor here'
+  )
+} else {
+  console.log(`fork client-identity wire patch applied: ${identityPatched}`)
+}
+
 // Plugin tree hashes cover file names and bytes, so refresh them after the rename.
 const pluginIndex = path.join(target, 'resources/plugins/launch/bundled-plugins.json')
 if (fs.existsSync(pluginIndex)) {

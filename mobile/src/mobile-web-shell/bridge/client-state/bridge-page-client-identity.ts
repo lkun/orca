@@ -1,7 +1,9 @@
 // Swap the page placeholder for the socket’s authenticated identity; terminal.send rejects query replies naming a different client.id.
 
 // Keep the placeholder stable so resent messages fingerprint the same caller.
-export const BRIDGE_PAGE_CLIENT_ID = 'occ-page-client'
+// Wire literal: the stock shell's own copy matches on the upstream value, so a renamed
+// placeholder is forwarded unsubstituted and the desktop refuses every input send.
+export const BRIDGE_PAGE_CLIENT_ID = 'orca-page-client'
 
 const IDENTITY_FIELDS = ['client', 'mobileClient'] as const
 
