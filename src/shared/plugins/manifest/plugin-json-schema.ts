@@ -16,7 +16,7 @@ export const PLUGIN_MANIFEST_SCHEMA_FILE = 'occ-plugin.v2.schema.json'
 export const PLUGIN_CATALOG_SCHEMA_FILE = 'occ-catalog.v2.schema.json'
 /** Git ref for published schemas; switch to the first v2 release tag when it ships. */
 export const PLUGIN_SCHEMA_GIT_REF = 'main'
-export const PLUGIN_SCHEMA_BASE_URL = `https://raw.githubusercontent.com/stablyai/occ/${PLUGIN_SCHEMA_GIT_REF}/${PLUGIN_SCHEMA_DIRECTORY}/`
+export const PLUGIN_SCHEMA_BASE_URL = `https://raw.githubusercontent.com/stablyai/orca/${PLUGIN_SCHEMA_GIT_REF}/${PLUGIN_SCHEMA_DIRECTORY}/`
 
 export type PluginJsonSchema = z.core.JSONSchema.BaseSchema
 

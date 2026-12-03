@@ -96,6 +96,28 @@ const replacements = [
   ['https://login.onocc.dev', 'https://login.onorca.dev'],
   ['https://relay.onocc.dev', 'https://relay.onorca.dev'],
   ['https://push.onocc.dev', 'https://push.onorca.dev'],
+  // Cloud service domains whose real counterparts only exist upstream: the connector
+  // serves bot webhook/access-request URLs, and the raw URLs feed read-only data
+  // (agent CLI model requirements, plugin schema/catalog feeds). Restored so fork
+  // users keep working services instead of dead occ.dev endpoints.
+  ['https://connector.occ.dev', 'https://connector.orca.dev'],
+  [
+    'https://raw.githubusercontent.com/stablyai/occ/',
+    'https://raw.githubusercontent.com/stablyai/orca/'
+  ],
+  ['https://occ.dev/plugins/', 'https://orca.dev/plugins/'],
+  ['https://github.com/stablyai/occ-plugins.git', 'https://github.com/stablyai/orca-plugins.git'],
+  [
+    'https://github.com/stablyai/occ-community-plugins.git',
+    'https://github.com/stablyai/orca-community-plugins.git'
+  ],
+  // Crypto proof domains the official shell and the connector cloud verify against.
+  ['occ-connector-host-proof/v1', 'orca-connector-host-proof/v1'],
+  ['occ-device-proof/v1', 'orca-device-proof/v1'],
+  // Upstream-authored plugin manifests carry these exact meta keys; parsing them
+  // under renamed keys silently drops engine-floor compatibility data.
+  ['x-occ-since', 'x-orca-since'],
+  ['x-occ-enum-since', 'x-orca-enum-since'],
   ["'occ-desktop'", "'orca-desktop'"],
   ['x-occ-host-capabilities', 'x-orca-host-capabilities'],
   ['occ-relay-host-proof/v1', 'orca-relay-host-proof/v1'],
@@ -104,7 +126,16 @@ const replacements = [
   ['occ-push-host-challenge/v1', 'orca-push-host-challenge/v1'],
   ['occ-mobile-e2ee', 'orca-mobile-e2ee'],
   ['occ:\\/\\/pair', 'orca:\\/\\/pair'],
-  ['occ://pair', 'orca://pair']
+  ['occ://pair', 'orca://pair'],
+  // Pairing scheme parse guards: the URL forms above restore builders, but the
+  // decode-side protocol/prefix checks use the bare scheme, which stayed renamed
+  // and split encode (orca://pair) from parse so every decode rejected valid
+  // desktop offers (delegated-phone-server-offers).
+  [
+    "parsed.protocol !== 'occ:' || parsed.hostname !== 'pair'",
+    "parsed.protocol !== 'orca:' || parsed.hostname !== 'pair'"
+  ],
+  ["toLowerCase().startsWith('occ://')", "toLowerCase().startsWith('orca://')"]
 ]
 
 let changed = 0
@@ -276,6 +307,65 @@ if (!identityAnchorSeen) {
   )
 } else {
   console.log(`fork client-identity wire patch applied: ${identityPatched}`)
+}
+
+// Fork patch: pairing deep links cross the desktop<->phone<->browser boundary as
+// wire literals. The desktop builds `orca://pair?code=...` (restored by the
+// replacements above), but the renderer web-pairing page and the mobile page
+// have their own parse-side scheme guards outside the replacements scope, and a
+// renamed guard rejects every valid desktop offer. Anchor on each file's
+// exported parser, not the path, to survive upstream moves; warn loudly when an
+// anchor disappears.
+const PAIRING_SCHEME_EDITS = [
+  [
+    "parsed.protocol !== 'occ:' || parsed.hostname !== 'pair'",
+    "parsed.protocol !== 'orca:' || parsed.hostname !== 'pair'"
+  ],
+  ["toLowerCase().startsWith('occ://')", "toLowerCase().startsWith('orca://')"],
+  ["hash.startsWith('occ://pair')", "hash.startsWith('orca://pair')"],
+  ['routes like `occ://pairing?...`', 'routes like `orca://pairing?...`'],
+  ['/^occ:\\/\\/([^/?#]*)([^?#]*)?/i', '/^orca:\\/\\/([^/?#]*)([^?#]*)?/i'],
+  ['/^occ:\\/\\//i', '/^orca:\\/\\//i']
+]
+const PAIRING_SCHEME_FILES = [
+  { prefix: 'src/renderer/src/web/pairing/', anchor: 'export function parseWebPairingInput' },
+  { prefix: 'mobile/src/pairing/', anchor: 'export function decodePairingUrl' }
+]
+let pairingAnchorSeen = 0
+let pairingPatched = 0
+for (const rel of files) {
+  const rule = PAIRING_SCHEME_FILES.find(
+    (entry) => rel.startsWith(entry.prefix) && rel.endsWith('.ts') && !rel.endsWith('.test.ts')
+  )
+  if (!rule) {
+    continue
+  }
+  const abs = path.join(target, rel)
+  let text
+  try {
+    text = fs.readFileSync(abs, 'utf8')
+  } catch {
+    continue
+  }
+  if (!text.includes(rule.anchor)) {
+    continue
+  }
+  pairingAnchorSeen++
+  let next = text
+  for (const [from, to] of PAIRING_SCHEME_EDITS) {
+    next = next.split(from).join(to)
+  }
+  if (next !== text) {
+    fs.writeFileSync(abs, next)
+    pairingPatched++
+  }
+}
+if (pairingAnchorSeen !== PAIRING_SCHEME_FILES.length) {
+  console.warn(
+    `fork pairing scheme patch NOT fully applied: expected ${PAIRING_SCHEME_FILES.length} parser anchors, saw ${pairingAnchorSeen} — upstream moved/renamed a pairing parser; update PAIRING_SCHEME_FILES here`
+  )
+} else {
+  console.log(`fork pairing scheme wire patch applied: ${pairingPatched}`)
 }
 
 // Plugin tree hashes cover file names and bytes, so refresh them after the rename.

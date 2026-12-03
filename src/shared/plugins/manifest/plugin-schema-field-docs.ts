@@ -28,7 +28,7 @@ export const PLUGIN_PANEL_PATH_ICON_SINCE = '1.4.274'
 
 type PluginFieldDoc = {
   description: string
-  'x-occ-since': string
+  'x-orca-since': string
   examples?: unknown[]
 }
 
@@ -53,6 +53,6 @@ export function pluginFieldDoc(
   examples?: readonly unknown[]
 ): PluginFieldDoc {
   return examples
-    ? { description, 'x-occ-since': since, examples: [...examples] }
-    : { description, 'x-occ-since': since }
+    ? { description, 'x-orca-since': since, examples: [...examples] }
+    : { description, 'x-orca-since': since }
 }

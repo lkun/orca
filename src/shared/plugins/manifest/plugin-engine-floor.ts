@@ -26,7 +26,7 @@ function sinceOf(
   floor: Floor | null
 ) {
   const meta = z.globalRegistry.get(schema)
-  let next = newer(floor, meta?.['x-occ-since'], path)
+  let next = newer(floor, meta?.['x-orca-since'], path)
   const enumSince = meta?.[PLUGIN_ENUM_SINCE_KEY]
   if (typeof value === 'string' && isPluginJsonObject(enumSince)) {
     next = newer(next, enumSince[value], path)
