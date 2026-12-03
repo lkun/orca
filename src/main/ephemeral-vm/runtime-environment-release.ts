@@ -1,4 +1,4 @@
-import type { EphemeralVmRuntimeRecord } from '../../shared/ephemeral-vm-runtimes'
+import type { EphemeralVmRuntimeRecord } from '../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
 import { removeManagedOCCdEnvironment } from '../../shared/remote-runtime/host-store/runtime-environment-managed-occd-store'
 import {
   listEnvironments,
@@ -14,7 +14,7 @@ export async function releaseEphemeralVmRuntimeEnvironments(
   retireRemovedEnvironment: (environmentId: string) => void
 ): Promise<void> {
   // Relay-era conversions may have recorded only the SSH target, not the server ID.
-  const environments = listEnvironments(userDataPath).filter(
+  const environments = (await listEnvironments(userDataPath)).filter(
     (entry) =>
       entry.id === runtime.runtimeEnvironmentId ||
       (runtime.sshTargetId !== undefined &&
@@ -22,14 +22,14 @@ export async function releaseEphemeralVmRuntimeEnvironments(
   )
   for (const environment of environments) {
     if (!environment.occdDeployment) {
-      removeEnvironment(userDataPath, environment.id)
+      await removeEnvironment(userDataPath, environment.id)
       retireRemovedEnvironment(environment.id)
       continue
     }
     const { closeOCCdManagedTunnel } =
       await import('../managed-server/lifecycle/occd-managed-tunnel')
     await closeOCCdManagedTunnel(environment.id).catch(() => undefined)
-    removeManagedOCCdEnvironment(userDataPath, environment.id)
+    await removeManagedOCCdEnvironment(userDataPath, environment.id)
     retireRemovedEnvironment(environment.id)
   }
 }

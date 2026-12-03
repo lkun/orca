@@ -1,7 +1,7 @@
 import path from 'node:path'
-import { installOCCdHostAdapters } from '../../../src/main/occd/occd-host-adapters'
+import { installOCCdHostAdapters } from '../../../src/main/occd/host-runtime/occd-host-adapters'
 import type { Store } from '../../../src/main/persistence/loading-store/store'
-import { createProfileStateStore } from '../../../src/main/persistence/profile-state/profile-state-store-factory'
+import { createProfileStateStore } from '../../../src/main/persistence/profile-state/startup/profile-state-store-factory'
 
 export function createDaemonGenerationProfileStore(directory: string): Store {
   installOCCdHostAdapters()

@@ -1,5 +1,5 @@
-import type { CommandSpec } from '../args'
-import { GLOBAL_FLAGS } from '../args'
+import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const REPO_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -27,15 +27,38 @@ export const REPO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['repo', 'set'],
-    summary: 'Set whether non-OCC worktrees are shown for a repo',
+    summary: "Set a repo's non-OCC worktree visibility or browser profile",
     usage:
-      'occ repo set --repo <selector> --external-worktree-visibility show|hide|inherit [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'external-worktree-visibility'],
+      'occ repo set --repo <selector> [--external-worktree-visibility show|hide|inherit] [--browser-profile <id>|inherit] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'external-worktree-visibility', 'browser-profile'],
     notes: [
       'show and hide override the global non-OCC worktree visibility default for this repo; inherit clears the override.',
-      'Per-worktree visibility rules still apply.'
+      'Per-worktree visibility rules still apply.',
+      "--browser-profile picks the profile new browser tabs in this repo use, overriding the Browser setting's profile for new tabs; inherit clears it. Ids come from `occ tab profile list`; `default` is the Default profile."
     ],
-    examples: ['occ repo set --repo path:/path/to/repo --external-worktree-visibility show --json']
+    examples: [
+      'occ repo set --repo path:/path/to/repo --external-worktree-visibility show --json',
+      'occ repo set --repo name:acme-web --browser-profile <profileId> --json'
+    ]
+  },
+  {
+    path: ['repo', 'hide'],
+    summary: "Hide a project from OCC's sidebar",
+    usage: 'occ repo hide --repo <selector> [--host <host>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'host'],
+    notes: [
+      'Only the view changes: open terminals, agents, automations and scripts keep running, and repo list still lists the repo with hiddenAt set.',
+      "Hiding applies to one host's copy; with --host, it picks which copy of a repo set up on several hosts.",
+      'On a paired OCC server the flag lives on that server, so it hides the project for everyone connected to it.'
+    ],
+    examples: ['occ repo hide --repo name:occ --json']
+  },
+  {
+    path: ['repo', 'unhide'],
+    summary: "Show a hidden project in OCC's sidebar again",
+    usage: 'occ repo unhide --repo <selector> [--host <host>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'host'],
+    notes: ["Shows one host's copy again; on a paired OCC server, for everyone connected to it."]
   },
   {
     path: ['repo', 'set-base-ref'],

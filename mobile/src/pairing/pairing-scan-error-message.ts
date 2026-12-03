@@ -7,6 +7,9 @@ function isOCCInstallUrl(data: string): boolean {
     switch (url.origin) {
       case 'https://apps.apple.com':
         return /^\/(?:[a-z]{2}\/)?app\/(?:[^/]+\/)?id6766130217$/.test(path)
+      // onocc.dev: desktops released before the move to occ.dev show the old host.
+      case 'https://occ.dev':
+      case 'https://www.occ.dev':
       case 'https://www.onocc.dev':
       case 'https://onocc.dev':
         return path === '/download/android'
@@ -28,8 +31,8 @@ function isOCCInstallUrl(data: string): boolean {
 export function getPairingScanErrorMessage(data: string, t: Translate): string {
   return isOCCInstallUrl(data)
     ? t(
-        'app.pairScan.downloadQrCode',
-        "That's the download code. Scan the pairing code in step 2 on your desktop."
+        'app.pairScan.downloadCodeScanned',
+        'That’s the download code. Scan the pairing code in Settings → Mobile on your computer.'
       )
     : t('app.pairScan.invalidQrCode', 'Not a valid OCC QR code')
 }

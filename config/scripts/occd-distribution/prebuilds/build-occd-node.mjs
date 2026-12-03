@@ -7,8 +7,8 @@ import {
   NODE_RUNTIME_ASSETS,
   NODE_RUNTIME_PIN,
   SERVER_TARGETS
-} from '../../../../src/shared/node-runtime-pin.ts'
-import { occdNodeRuntimeRelativePath } from '../../../../src/shared/occd-artifacts.ts'
+} from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
+import { occdNodeRuntimeRelativePath } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 import { OCCD_PREBUILDS_DIR } from './build-occd-prebuilds.mjs'
 import { findSlotProblems, readManifest } from './occd-prebuild-slot-contents.mjs'
 import { ensurePinnedNodeExecutable } from './pinned-node-downloads.mjs'
@@ -61,6 +61,7 @@ function ensurePrebuildSlot(target, isCurrent) {
     const result = runProcessSync({
       program: process.execPath,
       args: [
+        '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
         join(root, 'config/scripts/occd-distribution/prebuilds/build-occd-prebuilds.mjs'),
         `--slot=${target}`
       ],
@@ -85,7 +86,10 @@ async function main() {
   const runtimePath = isCurrent ? await placeRuntime(outputDir, target) : null
   const result = runProcessSync({
     program: process.execPath,
-    args: [join(root, 'config/scripts/occd-distribution/server-bundle/build-occd.mjs')],
+    args: [
+      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+      join(root, 'config/scripts/occd-distribution/server-bundle/build-occd.mjs')
+    ],
     cwd: root,
     env: {
       ...process.env,

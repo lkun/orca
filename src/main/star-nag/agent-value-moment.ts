@@ -1,7 +1,7 @@
 import { app } from 'electron'
-import { checkOCCStarred } from '../github/client'
+import { checkOCCStarred } from '../github/client/fetch/occ-star'
 import type { Store } from '../persistence/loading-store/store'
-import type { StarNagPromptMode } from '../../shared/star-nag-telemetry'
+import type { StarNagPromptMode } from '../../shared/telemetry/star-nag-telemetry'
 
 export type AgentValueMomentPreparation =
   | { status: 'ready'; mode: StarNagPromptMode }

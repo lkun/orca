@@ -1,15 +1,16 @@
 // Unreadable activation records must fail closed; treating them as absent could overwrite a live install and its rollback target.
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
+import type { OCCdHostTransport } from '../install/occd-host-transport'
+import { RELAY_REMOTE_DIR } from '../install/remote-install-root'
 import {
   OCCD_ACTIVATION_FILENAME,
   emptyOCCdActivationRecord,
   parseOCCdActivationRecord,
+  parseOCCdActivationRecordStrict,
   serializeOCCdActivationRecord,
   type OCCdActivationReadResult,
   type OCCdActivationRecord
 } from './occd-activation-record'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   readBoundedOCCdRemoteRecord,
   writeAtomicOCCdRemoteRecord
@@ -50,6 +51,24 @@ export async function readOCCdActivationRecord(
     throw new Error(`Cannot read this host's occd activation record: ${parsed.reason}`)
   }
   return emptyOCCdActivationRecord()
+}
+
+/** For a supervisor boot: only a missing file or an explicit null means nothing is active. */
+export async function readOCCdActivationRecordStrict(
+  options: ActivationRecordTarget
+): Promise<OCCdActivationRecord> {
+  const path = occdActivationPath(options.host, options.remoteHome)
+  const read = await readBoundedOCCdRemoteRecord(options, path, OCCD_ACTIVATION_RECORD_MAX_BYTES)
+  if (read.state === 'absent') {
+    return emptyOCCdActivationRecord()
+  }
+  const parsed = parseOCCdActivationRecordStrict(read.raw)
+  if (parsed.state !== 'ok') {
+    throw new Error(
+      `The activation record at ${path} is malformed (${parsed.state === 'absent' ? 'empty' : parsed.reason}).`
+    )
+  }
+  return parsed.record
 }
 
 /** Refuse replacement of unreadable records, including schemas written by newer clients. */

@@ -7,7 +7,7 @@ import {
 } from './occd-managed-tunnel-identity'
 
 export type ManagedOCCdPairingRecovery = {
-  resolve: (environmentId: string) => KnownRuntimeEnvironment
+  resolve: (environmentId: string) => KnownRuntimeEnvironment | Promise<KnownRuntimeEnvironment>
   repairs: ManagedOCCdPairingGate
   ensure: (environment: KnownRuntimeEnvironment) => Promise<void>
 }
@@ -18,7 +18,7 @@ export async function buildWithPairingRepair(
   environmentId: string,
   build: (environment: KnownRuntimeEnvironment) => Promise<void>
 ): Promise<'built' | 'repaired'> {
-  const refused = recovery.resolve(environmentId)
+  const refused = await recovery.resolve(environmentId)
   const epoch = recovery.repairs.resetEpoch(environmentId)
   const standing = recovery.repairs.standingFailure(environmentId, pairingRevisionOf(refused))
   if (standing) {

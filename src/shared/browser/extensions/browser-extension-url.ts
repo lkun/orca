@@ -1,5 +1,6 @@
-import { OCC_BROWSER_BLANK_URL } from '../../constants'
-import { normalizeBrowserNavigationUrl } from '../../browser-url'
+import '../../occ-profiles/constants'
+import { OCC_BROWSER_BLANK_URL } from '../browser-blank-page'
+import { normalizeBrowserNavigationUrl } from '../navigation/browser-url'
 
 const CHROME_EXTENSION_ID_PATTERN = /^[a-p]{32}$/
 

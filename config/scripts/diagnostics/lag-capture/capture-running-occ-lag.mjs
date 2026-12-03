@@ -49,6 +49,7 @@ try {
   mainProfiling = false
   await evaluateRenderer('window.__occTypingDiagnostic.stop()')
   echoStarted = false
+  await evaluateRenderer('window.__occTypingDiagnostic.settled?.()')
   const echo = await evaluateRenderer('window.__occTypingDiagnostic.report()')
   await writeFile(join(result.directory, 'main.cpuprofile'), JSON.stringify(profile), {
     mode: 0o600

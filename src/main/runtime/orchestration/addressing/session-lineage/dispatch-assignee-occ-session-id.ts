@@ -1,7 +1,7 @@
 import {
   parseOCCSessionAddress,
   type OCCSessionId
-} from '../../../../../shared/occ-session-address'
+} from '../../../../../shared/agent-session/identity/occ-session-address'
 import { structuredWorkerOCCSessionIdForIncarnation } from '../../terminal-authority/structured-sessions/structured-worker-identity'
 import { canonicalOCCSessionId } from './canonical-occ-session-id'
 

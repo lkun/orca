@@ -10,16 +10,18 @@ const {
   readdirSync,
   writeFileSync
 } = require('node:fs')
-const { join, relative, resolve, sep } = require('node:path')
+const { basename, join, relative, resolve, sep } = require('node:path')
 const {
   OCCD_TEMPLATE_MANIFEST_FILENAME,
   OCCD_TEMPLATE_TARGETS_DIR
-} = require('../../../../src/shared/occd-artifacts.ts')
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts')
 const { verifyPackagedOCCdTemplate } = require('./verify-packaged-occd-template.cjs')
 const {
   compactPackagedOCCdRipgrep,
+  resealSignedDarwinPackagedRipgrep,
   resealSignedPackagedRipgrep
 } = require('./compact-packaged-occd-ripgrep.cjs')
+const { compactPackagedOCCdTemplate } = require('./compact-packaged-occd-template.cjs')
 const {
   referencePackagedOCCdBrowser,
   resealSignedPackagedBrowser
@@ -34,6 +36,11 @@ const occdTemplateNodeModulesExtraResource = {
 }
 // Exclude whole tree from automatic codesign (ELF/PE); afterPack signs darwin files and reseals their hashes before app signing.
 const occdTemplateMacSignIgnore = ['/occd-template/']
+
+/** Only the occd server binary gets the app entitlements; template helpers sign with defaults. */
+function occdTemplateMacEntitlements(binaryPath, appEntitlementsPath) {
+  return basename(binaryPath) === 'occd' ? appEntitlementsPath : undefined
+}
 
 // Mach-O thin (both byte orders, 32/64-bit) and fat headers.
 const MACH_O_MAGICS = new Set(['feedface', 'feedfacf', 'cefaedfe', 'cffaedfe', 'cafebabe'])
@@ -122,17 +129,29 @@ async function finalizePackagedOCCdTemplate(resourcesDir, options) {
       throw new Error(`Packaged app is missing the occd deployment template: ${templateDir}`)
     }
     console.log('[packaged-occd-template] skipped: this build ships no occd template')
-    return
+    return { signedDarwinRipgrep: false }
   }
+  // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
+  compactPackagedOCCdRipgrep(resourcesDir)
+  let signedDarwinRipgrep = false
   if (platform === 'darwin') {
+    for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
+      const rgPath = join(resourcesDir, 'ripgrep', rgArch, 'rg')
+      if (existsSync(rgPath)) {
+        await signMacBinary(rgPath)
+        signedDarwinRipgrep = true
+      }
+    }
+    resealSignedDarwinPackagedRipgrep(resourcesDir)
     const machO = findOCCdTemplateMachOFiles(templateDir)
     for (const path of machO) {
       await signMacBinary(join(templateDir, ...path.split('/')))
     }
     resealOCCdTemplateManifest(templateDir, machO)
   }
-  compactPackagedOCCdRipgrep(resourcesDir)
   referencePackagedOCCdBrowser(resourcesDir)
+  compactPackagedOCCdTemplate(resourcesDir)
+  return { signedDarwinRipgrep }
 }
 
 /** `inner-signing-list.txt` lines are app-relative Windows paths; keep the template's. */
@@ -170,6 +189,7 @@ module.exports = {
   isOCCdTemplateRequired,
   occdTemplateExtraResource,
   occdTemplateNodeModulesExtraResource,
+  occdTemplateMacEntitlements,
   occdTemplateMacSignIgnore,
   resealOCCdTemplateManifest,
   resealSignedWindowsApp

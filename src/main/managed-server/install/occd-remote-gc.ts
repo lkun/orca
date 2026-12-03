@@ -1,5 +1,5 @@
 // GC only occd-owned slots; pin active, rollback, live-daemon and journal versions, skipping collection when recovery state is unreadable.
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from './occd-host-transport'
 import {
   execCommand,
   isUnconfirmedSshCommandTermination
@@ -16,16 +16,16 @@ import {
   occdLivenessProbeCommand
 } from './occd-remote-launch'
 import { gcRemoteNodeRuntimeStore } from './remote-node-runtime-store-gc'
-import { readOCCdGcTransactionPins } from '../../ssh/occd-gc-transaction-pins'
+import { readOCCdGcTransactionPins } from '../activation/occd-gc-transaction-pins'
 import {
   isWindowsRemoteHost,
   joinRemotePath,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
+} from '../../ssh/remote-host/ssh-remote-platform'
+import { RELAY_REMOTE_DIR } from './remote-install-root'
 import { occdWindowsHomeOpCommand } from './occd-remote-windows-node'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { OCCD_INSTALL_COMPLETE_FILENAME } from '../../../shared/occd-artifacts'
+import { OCCD_INSTALL_COMPLETE_FILENAME } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import { OCCD_WINDOWS_LIVENESS_MANY_MARKER } from '../host-state/occd-windows-host-script'
 
 type OCCdGcOptions = {

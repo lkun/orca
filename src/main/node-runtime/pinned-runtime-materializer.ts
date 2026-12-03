@@ -9,8 +9,8 @@ import {
   ReleaseMismatchError
 } from './runtime-archive-download'
 import { findOCCdCachePath } from './occd-cache-path'
-import { occdNodeRuntimeExecutable } from '../../shared/occd-artifacts'
-import { nodeDistMirrorUrl } from '../../shared/node-dist-mirror'
+import { occdNodeRuntimeExecutable } from '../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { nodeDistMirrorUrl } from '../../shared/node-runtime/node-dist-mirror'
 import { configuredNodeDistMirror } from './node-dist-mirror-setting'
 import {
   NODE_RUNTIME_PIN,
@@ -18,8 +18,8 @@ import {
   nodeRuntimeExecutablePath,
   nodeRuntimeReleaseUrl,
   type NodeRuntimeTarget
-} from '../../shared/node-runtime-pin'
-import { errorMessage } from '../../shared/error-message'
+} from '../../shared/node-runtime/node-runtime-pin'
+import { errorMessage } from '../../shared/errors/error-message'
 
 export type PinnedRuntimeMaterializeOptions = {
   fetcher?: MainHttpClient['fetch']

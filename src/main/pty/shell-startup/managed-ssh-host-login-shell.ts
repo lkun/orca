@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { win32 as pathWin32 } from 'node:path'
-import { OCCD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/occd-managed-launch-env'
-import { readOpenSshDefaultShell } from '../../../shared/openssh-default-shell'
+import { OCCD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/remote-runtime/serve-supervisor/occd-managed-launch-env'
+import { readOpenSshDefaultShell } from '../../../shared/shell/launch/openssh-default-shell'
 
 /** Match relay DefaultShell for SSH-managed Windows hosts only; desktop and user-started servers retain their defaults (#9327). */
 export function resolveManagedSshHostLoginShell(

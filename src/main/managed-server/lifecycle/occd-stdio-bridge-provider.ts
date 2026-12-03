@@ -1,14 +1,14 @@
 // Lost channels drop their sockets but keep the listener; tunnel reconnect logic owns recovery.
-import { OCCdStdioBridgeUnavailableError } from '../../occd/occd-host-unavailable'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import { OCCdStdioBridgeUnavailableError } from '../../occd/diagnostics/occd-host-unavailable'
+import type { OCCdHostTransport } from '../install/occd-host-transport'
 import {
   checkOCCdStdioBridge,
   openOCCdStdioBridgeChannel,
   resolveOCCdStdioBridge,
   type OCCdStdioBridge
-} from '../../ssh/occd-stdio-bridge'
+} from './occd-stdio-bridge'
 import { listenOCCdStdioBridge } from './occd-stdio-bridge-listener'
-import { sshOCCdHostTransport } from '../../ssh/occd-ssh-host-transport'
+
 import type { RemoteCommandChannel } from '../install/remote-install-transport'
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 import type {
@@ -39,14 +39,15 @@ export class OCCdStdioBridgePortForwardProvider implements SshPortForwardProvide
   }
 
   start(conn: SshConnection, options: PortForwardStartOptions): Promise<StartedPortForward> {
-    return startOCCdStdioBridge(sshOCCdHostTransport(conn), options, this.dependencies)
+    return startOCCdStdioBridge(conn, options, this.dependencies)
   }
 }
 
 export async function startOCCdStdioBridge(
   host: OCCdHostTransport,
   options: PortForwardStartOptions,
-  deps: OCCdStdioBridgeDependencies
+  deps: OCCdStdioBridgeDependencies,
+  maxChannels?: number
 ): Promise<StartedPortForward> {
   let bridge: Promise<OCCdStdioBridge> | null = null
   // Retry failed bridge resolution on the next socket.
@@ -66,8 +67,12 @@ export async function startOCCdStdioBridge(
     // Lost contact does not prove bridge absence; let new sockets resolve it again.
     console.warn('[ssh] OCC stdio bridge check was unverifiable:', error)
   }
-  return listenOCCdStdioBridge(options, async () => {
-    const resolved = await resolveBridge()
-    return { channel: await deps.openChannel(host, resolved), mode: resolved.mode }
-  })
+  return listenOCCdStdioBridge(
+    options,
+    async () => {
+      const resolved = await resolveBridge()
+      return { channel: await deps.openChannel(host, resolved), mode: resolved.mode }
+    },
+    maxChannels
+  )
 }

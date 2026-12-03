@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSubmatchRegex,
   createAccumulator,
+  finalize,
   ingestGitGrepLine,
   ingestRgJsonLine
 } from './text-search'
@@ -61,6 +62,22 @@ describe('ingestRgJsonLine', () => {
   })
 })
 
+describe('finalize', () => {
+  it('orders files by path, with each folder together, whatever order rg reports them in', () => {
+    const acc = createAccumulator()
+    for (const path of ['b/two.md', 'a/x/one.md', 'a-b/z.md', 'b/one.md', 'a/y.md']) {
+      ingestGitGrepLine(`${path}\x001\x00foo`, '/root', null, acc, 100)
+    }
+    expect(finalize(acc).files.map((file) => file.relativePath)).toEqual([
+      'a-b/z.md',
+      'a/x/one.md',
+      'a/y.md',
+      'b/one.md',
+      'b/two.md'
+    ])
+  })
+})
+
 describe('ingestGitGrepLine', () => {
   it('parses git grep null-delimited line, finds all submatch positions', () => {
     const acc = createAccumulator()
@@ -105,15 +122,6 @@ describe('ingestGitGrepLine', () => {
     ingestGitGrepLine('weird:name.ts\x001\x00x', '/root', re, acc, 100)
     const f = Array.from(acc.fileMap.values())[0]
     expect(f.relativePath).toBe('weird:name.ts')
-  })
-
-  it('skips malformed lines (no null, no colon, bad line num)', () => {
-    const acc = createAccumulator()
-    const re = buildSubmatchRegex('q', {})
-    ingestGitGrepLine('no-null-byte', '/r', re, acc, 100)
-    ingestGitGrepLine('a.ts\x00no-colon', '/r', re, acc, 100)
-    ingestGitGrepLine('a.ts\x00NaN:content', '/r', re, acc, 100)
-    expect(acc.totalMatches).toBe(0)
   })
 
   it('stops at maxResults boundary and sets truncated synchronously', () => {

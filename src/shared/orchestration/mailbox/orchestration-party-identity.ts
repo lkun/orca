@@ -1,4 +1,4 @@
-import type { OCCSessionId } from '../../occ-session-address'
+import type { OCCSessionId } from '../../agent-session/identity/occ-session-address'
 
 /** PTY parties use terminal handle/pane, structured parties use OCC session identity (occ_session_id:<id>).
  * Structured workers also have handles/panes; ordinary chats do not. Build identity at lookup boundaries and pass it whole. */

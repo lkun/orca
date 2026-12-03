@@ -2,27 +2,27 @@
 import { pairedRuntimeConnectionFromOffer } from '../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing'
 import type { PairingOffer } from '../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/occd-managed-runtime'
+import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import {
   type OCCdTerminalCensus,
   UNVERIFIABLE_OCCD_TERMINAL_CENSUS
-} from '../../../shared/occd-terminal-census'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { ServeReadiness } from '../../server/serve-readiness'
-import { probeActiveOCCdReadiness } from '../../ssh/occd-active-readiness'
+import { probeActiveOCCdReadiness } from '../../managed-server/activation/occd-active-readiness'
 import { occdBoundPort } from '../../managed-server/lifecycle/occd-managed-bound-port'
 import { managedOCCdInstallDir } from '../../managed-server/lifecycle/occd-managed-runtime-context'
 import { wakeStoppedManagedOCCd } from '../../managed-server/lifecycle/occd-managed-wake'
 import type { OCCdRemoteContext } from '../../managed-server/install/occd-remote-context'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
+import type { OCCdSlotOptions } from '../../managed-server/activation/occd-recovery-slot'
 import { readRemoteOCCdBuildHash } from '../../managed-server/install/occd-remote-build-hash'
 import {
   requestOCCdTerminalCensus,
   type OCCdTerminalCensusRequestOptions
-} from '../../ssh/occd-terminal-census-client'
-import { updateTerminalCounts } from '../../ssh/occd-fenced-stop'
-import { tunneledOCCdPairingCode } from '../../ssh/occd-tunneled-pairing'
+} from '../../managed-server/lifecycle/occd-terminal-census-client'
+import { updateTerminalCounts } from '../../managed-server/activation/occd-fenced-stop'
+import { tunneledOCCdPairingCode } from '../../managed-server/lifecycle/occd-tunneled-pairing'
 import type { StartedPortForward } from '../../ssh/port-forwarding/ssh-port-forward-provider'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 import type { WslOCCdHostTarget } from './wsl-occd-host-target'
 import { listenWslOCCdStdioBridge } from './wsl-occd-stdio-bridge'
 
@@ -48,6 +48,31 @@ const UNREADABLE: WslOCCdIncumbent = {
   readiness: null,
   recount: async () => UNVERIFIABLE_OCCD_TERMINAL_CENSUS,
   releaseAdmission: async () => {}
+}
+
+/** An incumbent never woken has no daemon to ask; say which check stopped it, not that the daemon was silent. */
+function unreadableBecause(because: string): WslOCCdIncumbent {
+  const census = {
+    ...UNVERIFIABLE_OCCD_TERMINAL_CENSUS,
+    unansweredBecause: because
+  }
+  return { ...UNREADABLE, census, recount: async () => census }
+}
+
+function wakeBlockedReason(
+  wake: Awaited<ReturnType<typeof wakeStoppedManagedOCCd>>,
+  version: string
+): string | null {
+  if (wake.outcome === 'unverifiable') {
+    return (
+      `OCC could not tell whether occd ${version} is still running on the host: its PID ` +
+      'check was inconclusive, or another process still runs that build.'
+    )
+  }
+  if (wake.outcome === 'fenced') {
+    return 'Another launch or update holds the activation lock on the host.'
+  }
+  return wake.outcome === 'recovery-refused' ? wake.reason : null
 }
 
 export type WslOCCdIncumbentDependencies = {
@@ -102,7 +127,8 @@ export async function readWslOCCdIncumbent(
         }
       )
     } else {
-      return UNREADABLE
+      const because = wakeBlockedReason(wake, record.active)
+      return because ? unreadableBecause(because) : UNREADABLE
     }
   } catch {
     return UNREADABLE

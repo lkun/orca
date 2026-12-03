@@ -1,7 +1,7 @@
-import { agentSessionRecordFixture } from '../../../native-chat/agent-session-record-test-fixture'
-import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/agent-session-conversation-view'
-import { testOCCSessionId } from '../../../../shared/occ-session-address-test-fixture'
-import { formatOCCSessionAddress as address } from '../../../../shared/occ-session-address'
+import { agentSessionRecordFixture } from '../../../native-chat/testing/agent-session-record-test-fixture'
+import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { testOCCSessionId } from '../../../../shared/agent-session/identity/occ-session-address-test-fixture'
+import { formatOCCSessionAddress as address } from '../../../../shared/agent-session/identity/occ-session-address'
 import { fixture } from './crew-read-model.test-fixture'
 
 export const SELF = testOCCSessionId('aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa')

@@ -1,4 +1,4 @@
-import { starOCC } from '../github/client'
+import { starOCC } from '../github/client/fetch/occ-star'
 import { track } from '../telemetry/client'
 import { getCohortAtEmit } from '../telemetry/cohort-classifier'
 import { type StarNagPromptSession, trackStarNagSessionOutcome } from './prompt-session-telemetry'

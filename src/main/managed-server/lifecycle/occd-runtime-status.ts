@@ -1,4 +1,4 @@
-import type { OCCdManagedRuntimeStatus } from '../../../shared/occd-managed-runtime'
+import type { OCCdManagedRuntimeStatus } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import { runTargetLifecycle } from '../../ipc/ssh/ssh-target-lifecycle-queue'
 import type { OCCdActivationTransaction } from '../activation/occd-activation-transaction'
 import { readOCCdActivationTransaction } from '../activation/occd-activation-transaction-store'
@@ -8,8 +8,9 @@ import {
 } from './occd-managed-runtime-context'
 import { currentManagedOCCdUpdateDeferral } from './occd-managed-update-deferrals'
 import { findIncompleteManagedOCCdMigration } from './occd-managed-migration-status'
-import { collectManagedTerminalCensus } from '../../ssh/occd-terminal-census-client'
-import { getAppEnvironment } from '../../../shared/app-environment'
+import { collectManagedTerminalCensus } from './occd-terminal-census-client'
+import { UNVERIFIABLE_OCCD_TERMINAL_CENSUS } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { bundledManagedOCCdVersion } from './occd-managed-auto-update'
 import { availableManagedOCCdUpdate } from './occd-managed-update-decision'
 
@@ -17,9 +18,10 @@ import { availableManagedOCCdUpdate } from './occd-managed-update-decision'
 export async function getManagedOCCdRuntimeStatus(
   userDataPath: string,
   selector: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: { terminalCensus?: boolean } = {}
 ): Promise<OCCdManagedRuntimeStatus> {
-  const { environment, deployment } = requireManagedOCCdEnvironment(userDataPath, selector)
+  const { environment, deployment } = await requireManagedOCCdEnvironment(userDataPath, selector)
   const { status, record, serverTarget } = await runTargetLifecycle(
     deployment.sshTargetId,
     async () => {
@@ -40,7 +42,10 @@ export async function getManagedOCCdRuntimeStatus(
         activatedAt: record.activatedAt,
         rollbackAvailable: Boolean(record.previous && record.snapshot),
         recovery: transaction ? managedRecoveryStatus(transaction) : null,
-        terminals: await collectManagedTerminalCensus(userDataPath, environment, record),
+        terminals:
+          options.terminalCensus === false
+            ? UNVERIFIABLE_OCCD_TERMINAL_CENSUS
+            : await collectManagedTerminalCensus(userDataPath, environment, record),
         migration: migrationStatus(userDataPath, environment.id),
         deferredUpdate: currentManagedOCCdUpdateDeferral(environment.id, record)
       }

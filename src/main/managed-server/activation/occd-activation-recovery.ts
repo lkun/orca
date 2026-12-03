@@ -14,16 +14,16 @@ import {
   withStaleOCCdActivationRecoveryLock
 } from './occd-activation-lock'
 import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
-import { ensureOCCdSlotServing, resolveOCCdSlotIdentity } from '../../ssh/occd-recovery-slot'
+import { ensureOCCdSlotServing, resolveOCCdSlotIdentity } from './occd-recovery-slot'
 import { reconcileOCCdDecommission } from '../lifecycle/occd-decommission-recovery'
 import {
   recoverOCCdIncumbent,
   type OCCdIncumbentRecoveryOptions
-} from '../../ssh/occd-incumbent-recovery'
-import type { OCCdManagedRefusal } from '../../../shared/occd-managed-runtime'
-import { resumeInterruptedOCCdCandidate } from '../../ssh/occd-interrupted-candidate-resume'
-import { errorMessage } from '../../../shared/error-message'
-import { isOCCdLaunchFailure } from '../../ssh/occd-launch-failure'
+} from './occd-incumbent-recovery'
+import type { OCCdManagedRefusal } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import { resumeInterruptedOCCdCandidate } from './occd-interrupted-candidate-resume'
+import { errorMessage } from '../../../shared/errors/error-message'
+import { isOCCdLaunchFailure } from './occd-launch-failure'
 
 export type OCCdActivationRecoveryResult =
   | { outcome: 'none' }
@@ -116,16 +116,24 @@ async function reconcileOCCdTransaction(
     if (!activeVersion) {
       throw new Error('The committed activation record has no active version.')
     }
-    const identity = await resolveOCCdSlotIdentity(options, activeVersion)
     return {
       outcome: 'recovered',
       resolution: 'committed',
       activeVersion,
-      readiness: await ensureOCCdSlotServing(options, identity)
+      readiness: options.skipIncumbentLaunch
+        ? null
+        : await ensureOCCdSlotServing(
+            options,
+            await resolveOCCdSlotIdentity(options, activeVersion)
+          )
     }
   }
   let launchFailure: Error | undefined
-  if (transaction.operation === 'activate' && plan.launchedVersion) {
+  if (
+    !options.skipIncumbentLaunch &&
+    transaction.operation === 'activate' &&
+    plan.launchedVersion
+  ) {
     const readiness = await resumeInterruptedOCCdCandidate(options, transaction)
     if (readiness && 'outcome' in readiness) {
       return readiness
@@ -146,7 +154,7 @@ async function reconcileOCCdTransaction(
     launchedVersion: plan.launchedVersion,
     incumbent: plan.activeVersion
       ? await resolveOCCdSlotIdentity(options, plan.activeVersion)
-      : null,
+      : ((await options.fallbackIncumbent?.()) ?? null),
     restoreState: plan.restoreState,
     launchedFromState: plan.launchedFromState
   })

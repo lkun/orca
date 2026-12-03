@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto')
-const { lstatSync, readFileSync, readdirSync } = require('node:fs')
+const { existsSync, lstatSync, readFileSync, readdirSync } = require('node:fs')
 const { basename, join, relative, sep } = require('node:path')
 const {
   OCCD_MOBILE_WEB_MANIFEST,
@@ -7,16 +7,21 @@ const {
   OCCD_SERVER_TARGET_FILENAME,
   OCCD_TEMPLATE_MANIFEST_FILENAME,
   OCCD_TEMPLATE_TARGETS_DIR,
+  isSafeOCCdPackagedCommonPath,
   occdMobileWebAssetFilenames,
   occdTemplateCommonFilenames,
   occdTemplatePackagedRipgrep,
   occdTemplateTargetFilenames
-} = require('../../../../src/shared/occd-artifacts.ts')
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts')
+const {
+  occdStandaloneTemplateCommonFilenames,
+  occdStandaloneTemplateTargetFilenames
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-standalone-artifacts.ts')
 const {
   COMPAT_SERVER_TARGETS,
   OCCD_TEMPLATE_TARGETS,
   pinnedNodeRuntimeAsset
-} = require('../../../../src/shared/node-runtime-pin.ts')
+} = require('../../../../src/shared/node-runtime/node-runtime-pin.ts')
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 const BROWSER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -98,7 +103,7 @@ function requireContent(path, expected, label) {
   }
 }
 
-function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
+function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, standalone) {
   const targetManifest = requireRecord(value, `${target} manifest`)
   const files = requireRecord(targetManifest.files, `${target} files`)
   const packagedRipgrep = occdTemplatePackagedRipgrep(
@@ -106,7 +111,9 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
     target,
     targetManifest.packagedRipgrep
   )
-  const expectedFiles = occdTemplateTargetFilenames(target)
+  const expectedFiles = standalone
+    ? occdStandaloneTemplateTargetFilenames(target)
+    : occdTemplateTargetFilenames(target)
   requireExactNames(Object.keys(files), expectedFiles, `${target} manifest inventory`)
   const hasBrowserName = Object.hasOwn(targetManifest, 'browserName')
   const hasBrowserSha256 = Object.hasOwn(targetManifest, 'browserSha256')
@@ -128,11 +135,13 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
     )
   }
   requireContent(join(targetDir, OCCD_SERVER_TARGET_FILENAME), target, `${target} server target`)
-  requireContent(
-    join(targetDir, OCCD_NODE_RUNTIME_MARKER_FILENAME),
-    pinnedNodeRuntimeAsset(target).executableSha256,
-    `${target} runtime reference`
-  )
+  if (!standalone) {
+    requireContent(
+      join(targetDir, OCCD_NODE_RUNTIME_MARKER_FILENAME),
+      pinnedNodeRuntimeAsset(target).executableSha256,
+      `${target} runtime reference`
+    )
+  }
 
   const inventory = expectedFiles.filter((filename) => filename !== packagedRipgrep)
   if (hasBrowserName) {
@@ -160,25 +169,63 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
 function verifyPackagedOCCdTemplate(resourcesDir, targets = OCCD_TEMPLATE_TARGETS) {
   const templateDir = join(resourcesDir, 'occd-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
-  if (![TEMPLATE_SCHEMA_VERSION, 4].includes(manifest.schemaVersion)) {
+  if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
     throw new Error(
-      `[verify-packaged-occd-template] manifest schemaVersion must be ${TEMPLATE_SCHEMA_VERSION} or 4`
+      `[verify-packaged-occd-template] manifest schemaVersion must be ${TEMPLATE_SCHEMA_VERSION}, 4, 5, or 6`
     )
   }
+  const standalone = manifest.schemaVersion === 6 && manifest.runtime === 'standalone-bun'
+  const hasPackagedCommon = Object.hasOwn(manifest, 'packagedCommonPaths')
+  if (hasPackagedCommon && manifest.schemaVersion !== 5 && manifest.schemaVersion !== 6) {
+    throw new Error(
+      '[verify-packaged-occd-template] packagedCommonPaths requires schemaVersion 5 or 6'
+    )
+  }
+  const packagedCommonPaths = hasPackagedCommon
+    ? requireRecord(manifest.packagedCommonPaths, 'packagedCommonPaths')
+    : {}
   const commonSha256 = requireRecord(manifest.commonSha256, 'commonSha256')
-  const pageManifest = join(templateDir, ...OCCD_MOBILE_WEB_MANIFEST.split('/'))
+  const resolveCommonPath = (filename) => {
+    const sharedRel = Object.hasOwn(packagedCommonPaths, filename)
+      ? packagedCommonPaths[filename]
+      : undefined
+    if (sharedRel !== undefined) {
+      if (!isSafeOCCdPackagedCommonPath(sharedRel)) {
+        throw new Error(
+          `[verify-packaged-occd-template] invalid packagedCommonPaths target for ${filename}: ${String(sharedRel)}`
+        )
+      }
+      if (existsSync(join(templateDir, ...filename.split('/')))) {
+        throw new Error(
+          `[verify-packaged-occd-template] duplicate common file still on disk: ${filename}`
+        )
+      }
+      return join(resourcesDir, ...sharedRel.split('/'))
+    }
+    return join(templateDir, ...filename.split('/'))
+  }
+  const pageManifest = resolveCommonPath(OCCD_MOBILE_WEB_MANIFEST)
   verifyFile(
     pageManifest,
     requireSha256(commonSha256[OCCD_MOBILE_WEB_MANIFEST], `${OCCD_MOBILE_WEB_MANIFEST} checksum`),
     OCCD_MOBILE_WEB_MANIFEST
   )
-  const commonFilenames = occdTemplateCommonFilenames(
-    occdMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8'))
-  )
+  const mobileWebAssets = occdMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8'))
+  const commonFilenames = standalone
+    ? occdStandaloneTemplateCommonFilenames(mobileWebAssets)
+    : occdTemplateCommonFilenames(mobileWebAssets)
   requireExactNames(Object.keys(commonSha256), commonFilenames, 'common manifest inventory')
+  const commonSet = new Set(commonFilenames)
+  for (const filename of Object.keys(packagedCommonPaths)) {
+    if (!commonSet.has(filename)) {
+      throw new Error(
+        `[verify-packaged-occd-template] packagedCommonPaths references unknown common file: ${filename}`
+      )
+    }
+  }
   for (const filename of commonFilenames) {
     verifyFile(
-      join(templateDir, ...filename.split('/')),
+      resolveCommonPath(filename),
       requireSha256(commonSha256[filename], `${filename} checksum`),
       filename
     )
@@ -197,10 +244,17 @@ function verifyPackagedOCCdTemplate(resourcesDir, targets = OCCD_TEMPLATE_TARGET
     'target directory inventory'
   )
   for (const target of expectedTargets) {
-    verifyTarget(resourcesDir, templateDir, target, manifestTargets[target], manifest.schemaVersion)
+    verifyTarget(
+      resourcesDir,
+      templateDir,
+      target,
+      manifestTargets[target],
+      manifest.schemaVersion,
+      standalone
+    )
   }
   console.log(
-    `[verify-packaged-occd-template] OK — verified ${expectedTargets.length} Node targets`
+    `[verify-packaged-occd-template] OK — verified ${expectedTargets.length} ${standalone ? 'standalone Bun' : 'Node'} targets`
   )
 }
 

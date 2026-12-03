@@ -1,10 +1,10 @@
-import { OCC_CLI_POSIX_PATH_RESTORE } from '../../../shared/occ-cli-shell-path'
-import { MANAGED_DATA_ACCOUNT_POSIX_RESTORE } from '../../../shared/managed-data-account-shell'
+import { OCC_CLI_POSIX_PATH_RESTORE } from '../../../shared/shell/launch/occ-cli-shell-path'
+import { MANAGED_DATA_ACCOUNT_POSIX_RESTORE } from '../../../shared/shell/launch/agents/managed-data-account-shell'
 /** Restore ZDOTDIR before user startup; define functions first so .zshenv emulation cannot change their parsing. */
 import { getPosixOmpShellWrapper } from './omp-shell-wrapper'
 import { WSL_MANAGED_CLI_PATH_RESTORE } from '../../wsl/execution/wsl-managed-cli-path-restore'
-import { getPosixCodexShellLaunchPreflight } from '../../../shared/codex-shell-function'
-import { getPosixClaudeShellFunction } from '../../../shared/claude-shell-function'
+import { getPosixCodexShellLaunchPreflight } from '../../../shared/shell/launch/agents/codex-shell-function'
+import { getPosixClaudeShellFunction } from '../../../shared/shell/launch/agents/claude-shell-function'
 import {
   ZSH_DEFERRED_LINE_INIT_BLOCK,
   ZSH_DEFERRED_LINE_INIT_CLEANUP_BLOCK,
@@ -17,7 +17,7 @@ import {
   ZSH_USER_ZSHENV_SOURCE_BLOCK,
   ZSH_ZDOTDIR_HANDBACK_BLOCK
 } from './shell-templates'
-import { ZSH_WSL_CWD_REPORT_BLOCK } from '../../wsl/filesystem/wsl-shell-cwd-report'
+import { ZSH_CWD_REPORT_BLOCK } from './shell-cwd-report'
 
 export type ZshWrapperRestoreSpec = {
   /** Local-only PATH restore; inert outside WSL. */
@@ -36,8 +36,6 @@ export type ZshStartupHookSpec = {
   osc133CommandMarkers: boolean
   /** Local-only command delivery from the first zle line editor. */
   startupCommandDelivery: boolean
-  /** WSL bridge panes report their folder (OSC 7) at each prompt. */
-  wslCwdReports?: boolean
   overlayRestoreComment: string
   restores: ZshWrapperRestoreSpec
 }
@@ -59,6 +57,7 @@ const CODEX_HOME_RESTORE = `# Restore the runtime CODEX_HOME after user rc files
 
 const ZSH_OSC133_FUNCTION_BLOCK = `__occ_osc133_precmd() {
   local exit_code=$?
+  __occ_cwd_report
   if [[ -n "\${__occ_in_command:-}" ]]; then
     builtin printf "\\033]133;D;%s\\007" "$exit_code"
     builtin unset __occ_in_command
@@ -133,15 +132,11 @@ ${indentBlock(getZshShellReadyMarkerRegistrationBlock(spec.readyMarkerEscaped, t
   builtin typeset -g _occ_deferred_init_done=1
   builtin typeset -g precmd_functions
 ${ZSH_DEFERRED_LINE_INIT_RETIRE_BLOCK}
-${permanentPrecmd}${
-    spec.wslCwdReports
-      ? `
-  if [[ -n \${WSL_DISTRO_NAME:-} ]]; then
-    (( \${precmd_functions[(Ie)__occ_wsl_cwd_report]} )) || precmd_functions+=(__occ_wsl_cwd_report)
-    __occ_wsl_cwd_report
-  fi`
-      : ''
-  }
+${permanentPrecmd}
+  if ! __occ_has_feature markers; then
+    precmd_functions=(__occ_cwd_report \${precmd_functions:#__occ_cwd_report})
+    __occ_cwd_report
+  fi
 ${joinBlocks([
   spec.restores.managedWslCli ? indentBlock(WSL_MANAGED_CLI_PATH_RESTORE, '  ') : null,
   indentBlock(OCC_CLI_POSIX_PATH_RESTORE, '  ').replace(/\n$/, ''),
@@ -174,7 +169,7 @@ export function buildZshStartupHook(spec: ZshStartupHookSpec): string {
     ZSH_FEATURE_CHANNEL_BLOCK,
     SHELL_STARTUP_IDENTITY_MARKER_BLOCK,
     spec.osc133CommandMarkers ? ZSH_OSC133_FUNCTION_BLOCK : null,
-    spec.wslCwdReports ? ZSH_WSL_CWD_REPORT_BLOCK : null,
+    ZSH_CWD_REPORT_BLOCK,
     ZSH_DEFERRED_LINE_INIT_BLOCK,
     buildDeferredInit(spec),
     ZSH_USER_ZSHENV_SOURCE_BLOCK

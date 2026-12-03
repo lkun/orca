@@ -9,7 +9,7 @@ import {
 } from './fish-history-session'
 import { dropInheritedOCCHistFile } from './worktree-history-file-path'
 import { parseWslPath } from '../../wsl/filesystem/unc-path-access'
-import { toLinuxPath } from '../../../shared/wsl-paths'
+import { toLinuxPath } from '../../../shared/file-access/wsl-paths'
 import { getHistoryRoot, getHistoryRootWsl } from './terminal-history-paths'
 import { hashWorktreeId } from './terminal-history-id'
 

@@ -1,7 +1,7 @@
 import type {
   PersistedMobileClientTabSelection,
   PersistedMobileClientTabSelections
-} from '../../../../shared/persisted-state-types'
+} from '../../../../shared/occ-profiles/persisted-state-types'
 
 function normalizeClientSessionTabSelection(
   raw: unknown

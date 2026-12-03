@@ -6,10 +6,10 @@ A Task needs a Run, so create one first. Workers editing the same files at once
 need separate workspaces.
 
 ```text
-OCC orchestration run-create --objective "<goal>"
-OCC orchestration task-create --spec "<dependent work>" --deps <json_array>
-OCC orchestration task-list --ready --brief
-OCC orchestration worker-start --task <task_id> --worktree current --agent codex
+OCC orchestration run-create --environment local --objective "<goal>"
+OCC orchestration task-create --environment local --spec "<dependent work>" --deps <json_array>
+OCC orchestration task-list --environment local --ready --brief
+OCC orchestration worker-start --environment local --task <task_id> --worktree current --agent <agent>
 ```
 
 On every wake, start the Tasks `task-list --ready` shows.

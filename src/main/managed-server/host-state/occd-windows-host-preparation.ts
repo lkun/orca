@@ -1,15 +1,15 @@
 // Stage pinned Node and a content-addressed host script so Windows operations share verified bytes without replacing running clients' code.
 import { join } from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-environment'
-import type { NodeRuntimeTarget } from '../../../shared/node-runtime-pin'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
 import { ensureRemoteOCCdNodeRuntime } from '../install/occd-remote-node-runtime'
 import {
   installOCCdWindowsHostScript,
   occdRemoteBaseDir
 } from '../install/occd-remote-windows-node'
 import { materializeNodeRuntimeArchive } from '../../node-runtime/pinned-runtime-materializer'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import type { OCCdHostTransport } from '../install/occd-host-transport'
+import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 
 export async function prepareWindowsOCCdHost(options: {
   conn: OCCdHostTransport

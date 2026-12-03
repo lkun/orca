@@ -4,9 +4,9 @@ import process from 'node:process'
 import {
   formatServeRuntimeSelection,
   OCCD_LOCAL_SERVE_SELECTION_FLAGS as FLAGS
-} from '../../shared/occd-local-serve-selection'
-import { selectServeRuntime } from './occd-local-serve-selection'
-import { pruneDesktopOCCdArtifactCache } from './occd-artifact-cache-retention'
+} from '../../shared/remote-runtime/serve-supervisor/occd-local-serve-selection'
+import { selectServeRuntime } from './serve-startup/occd-local-serve-selection'
+import { pruneDesktopOCCdArtifactCache } from './artifact-slots/occd-artifact-cache-retention'
 import { findAppImageNodeRuntime } from '../node-runtime/appimage-bundled-node-runtime'
 
 function flagValue(argv: readonly string[], flag: string): string | null {

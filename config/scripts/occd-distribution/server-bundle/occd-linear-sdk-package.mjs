@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { join } from 'node:path'
-import { OCCD_LINEAR_SDK_ENTRY } from '../../../../src/shared/occd-artifacts.ts'
+import { OCCD_LINEAR_SDK_ENTRY } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 import { OCCD_SERVER_BUILD_TARGET } from './occd-entry-build.mjs'
 
 // Bundle @linear/sdk into one CJS file for lazy require: copying would expose chunk names that change each release.

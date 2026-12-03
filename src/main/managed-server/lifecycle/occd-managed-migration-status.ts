@@ -6,7 +6,7 @@ import {
   getOCCdSshDeployment,
   type KnownRuntimeEnvironment
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { listOCCdMigrationSourceCutovers } from '../../ssh/occd-migration-cutover-journal'
+import { listOCCdMigrationSourceCutovers } from '../../persistence/migrating-occd-catalog/cutover-journals/occd-migration-cutover-journal'
 
 type OCCdManagedPendingMigration = {
   migrationId: string

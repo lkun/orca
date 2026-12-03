@@ -1,5 +1,6 @@
-import type { CommandSpec } from '../args'
-import { GLOBAL_FLAGS, LOCAL_COMMAND_FLAGS } from '../args'
+import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -26,7 +27,8 @@ export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
       'SSH rows also include whether the target is currently connected and its lifecycle status when known.',
       'Paired-server rows come from the pairing store and report platform unknown; ask one server directly with `occ host name --environment <name>`.',
       "SSH targets are read from this machine's own OCC runtime, so this lists that machine's targets and not another server's. Run `occ host list` on the other machine to see the targets registered there.",
-      '--environment and --pairing-code are rejected rather than ignored: paired servers come from this machine\u2019s pairing store, so a routed answer would describe two machines at once.'
+      '--environment and --pairing-code are rejected rather than ignored: paired servers come from this machine\u2019s pairing store, so a routed answer would describe two machines at once.',
+      'To see which of these hosts a project is set up on, run `occ project setups --environment local` for this machine and `occ project setups --environment <id>` for each paired server.'
     ],
     examples: ['occ host list', 'occ host list --json']
   },

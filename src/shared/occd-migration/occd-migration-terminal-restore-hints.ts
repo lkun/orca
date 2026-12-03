@@ -1,5 +1,6 @@
 /** One terminal-restore-hints JSON blob restores moved panes’ source cwd. Format changes require a new capability. */
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { MAX_PANE_KEY_LEN } from '../agent-hook-listener/listener-limits'
 import { OCCD_MIGRATION_BLOB_KIND_CONTRACTS } from './occd-migration-blob-transfer'
 import { parsePaneKey } from '../workspace-layout/stable-pane-id'
@@ -32,34 +33,38 @@ export function isOCCdMigrationTerminalRestoreHintCwd(value: string): boolean {
   )
 }
 
-const HintSchema = z.object({
-  paneKey: z.string().refine(isOCCdMigrationTerminalRestoreHintPaneKey, {
-    message: 'occd_migration_terminal_restore_hint_pane_key_invalid'
-  }),
-  cwd: z.string().refine(isOCCdMigrationTerminalRestoreHintCwd, {
-    message: 'occd_migration_terminal_restore_hint_cwd_invalid'
+const HintSchema = lazyZodSchema(() =>
+  z.object({
+    paneKey: z.string().refine(isOCCdMigrationTerminalRestoreHintPaneKey, {
+      message: 'occd_migration_terminal_restore_hint_pane_key_invalid'
+    }),
+    cwd: z.string().refine(isOCCdMigrationTerminalRestoreHintCwd, {
+      message: 'occd_migration_terminal_restore_hint_cwd_invalid'
+    })
   })
-})
+)
 
 // Not strict: a same-version sender may add optional fields this build ignores.
-export const OCCdMigrationTerminalRestoreHintsDocumentSchema = z
-  .object({
-    version: z.literal(OCCD_MIGRATION_TERMINAL_RESTORE_HINTS_VERSION),
-    hints: z.array(HintSchema).max(MAX_OCCD_MIGRATION_TERMINAL_RESTORE_HINTS)
-  })
-  .superRefine((value, context) => {
-    const seen = new Set<string>()
-    for (const hint of value.hints) {
-      if (seen.has(hint.paneKey)) {
-        context.addIssue({
-          code: 'custom',
-          message: 'occd_migration_terminal_restore_hint_duplicate'
-        })
-        return
+export const OCCdMigrationTerminalRestoreHintsDocumentSchema = lazyZodSchema(() =>
+  z
+    .object({
+      version: z.literal(OCCD_MIGRATION_TERMINAL_RESTORE_HINTS_VERSION),
+      hints: z.array(HintSchema).max(MAX_OCCD_MIGRATION_TERMINAL_RESTORE_HINTS)
+    })
+    .superRefine((value, context) => {
+      const seen = new Set<string>()
+      for (const hint of value.hints) {
+        if (seen.has(hint.paneKey)) {
+          context.addIssue({
+            code: 'custom',
+            message: 'occd_migration_terminal_restore_hint_duplicate'
+          })
+          return
+        }
+        seen.add(hint.paneKey)
       }
-      seen.add(hint.paneKey)
-    }
-  })
+    })
+)
 
 export function parseOCCdMigrationTerminalRestoreHintsDocument(
   value: unknown

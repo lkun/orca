@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type {
   OCCOrgRole,
   OCCProfileOrgInviteRevokeArgs,
@@ -8,7 +9,7 @@ import type {
   OCCProfileOrgMemberRemoveArgs,
   OCCProfileOrgMembersListArgs,
   OCCProfileOrgMembersListResult
-} from '../../../shared/occ-profiles'
+} from '../../../shared/occ-profiles/occ-profiles'
 import { getProfileUserDataPath } from '../../occ-profiles/profile-storage-paths'
 import {
   changeOCCProfileOrgMemberRole,
@@ -16,7 +17,7 @@ import {
   listOCCProfileOrgMembers,
   removeOCCProfileOrgMember,
   revokeOCCProfileOrgInvite
-} from '../../occ-profiles/profile-cloud-org-members-service'
+} from '../../occ-profiles/cloud-org/profile-cloud-org-members-service'
 
 function orgMembersScopedArgs(args: unknown): { orgId: string; record: Record<string, unknown> } {
   if (!args || typeof args !== 'object') {
@@ -77,8 +78,8 @@ function orgMemberRemoveArgsFromUnknown(args: unknown): OCCProfileOrgMemberRemov
   return { orgId, userId: orgUserIdFromUnknown(record.userId) }
 }
 
-export function registerOCCProfileOrgMemberHandlers(): void {
-  ipcMain.handle(
+export function registerOCCProfileOrgMemberHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
+  ipc.handle(
     'occProfiles:orgMembersList',
     async (
       _event,
@@ -87,7 +88,7 @@ export function registerOCCProfileOrgMemberHandlers(): void {
       listOCCProfileOrgMembers(getProfileUserDataPath(), orgMembersScopedArgs(rawArgs).orgId)
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'occProfiles:orgMemberInvite',
     async (
       _event,
@@ -96,7 +97,7 @@ export function registerOCCProfileOrgMemberHandlers(): void {
       inviteOCCProfileOrgMember(getProfileUserDataPath(), orgMemberInviteArgsFromUnknown(rawArgs))
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'occProfiles:orgInviteRevoke',
     async (
       _event,
@@ -105,7 +106,7 @@ export function registerOCCProfileOrgMemberHandlers(): void {
       revokeOCCProfileOrgInvite(getProfileUserDataPath(), orgInviteRevokeArgsFromUnknown(rawArgs))
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'occProfiles:orgMemberChangeRole',
     async (
       _event,
@@ -117,7 +118,7 @@ export function registerOCCProfileOrgMemberHandlers(): void {
       )
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'occProfiles:orgMemberRemove',
     async (
       _event,

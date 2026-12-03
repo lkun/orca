@@ -1,4 +1,4 @@
-import { OCCD_STARTUP_READINESS_TIMEOUT_MS } from '../../../shared/occd-profile-preflight'
+import { OCCD_STARTUP_READINESS_TIMEOUT_MS } from '../../../shared/remote-runtime/occd-distribution/occd-profile-preflight'
 import {
   occdLaunchCommand,
   parseOCCdReadinessOutput,
@@ -19,8 +19,8 @@ import {
   occdReadinessWaitCommand,
   parseOCCdReadinessWaitOutput
 } from './occd-remote-readiness-wait'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { errorMessage } from '../../../shared/error-message'
+import type { OCCdHostTransport } from './occd-host-transport'
+import { errorMessage } from '../../../shared/errors/error-message'
 import {
   execCommand,
   isSshCommandExitError,
@@ -34,7 +34,10 @@ import {
 } from '../activation/occd-activation-fence-scope'
 import { occdWindowsHomeOpCommand } from './occd-remote-windows-node'
 import { OCCD_WINDOWS_FENCE_ARG } from '../host-state/occd-windows-host-fence-ops'
-import { isWindowsRemoteHost, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import {
+  isWindowsRemoteHost,
+  type RemoteHostPlatform
+} from '../../ssh/remote-host/ssh-remote-platform'
 
 // Pause even after early host answers to avoid a tight retry loop.
 const READINESS_RETRY_PAUSE_MS = 1_000

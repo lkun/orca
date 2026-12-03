@@ -1,4 +1,4 @@
-import type { OCCProfileAuthStatus } from '../../../../shared/occ-profiles'
+import type { OCCProfileAuthStatus } from '../../../../shared/occ-profiles/occ-profiles'
 
 export type UnexpectedSignoutGate = {
   authStatus: OCCProfileAuthStatus | null

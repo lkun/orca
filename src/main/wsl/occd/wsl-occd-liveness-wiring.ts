@@ -8,8 +8,8 @@ import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing
 import {
   type OCCdTerminalCensus,
   UNVERIFIABLE_OCCD_TERMINAL_CENSUS
-} from '../../../shared/occd-terminal-census'
-import { requestOCCdTerminalCensus } from '../../ssh/occd-terminal-census-client'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import { requestOCCdTerminalCensus } from '../../managed-server/lifecycle/occd-terminal-census-client'
 import { subscribeSystemPowerLifecycle } from '../../power/system-power-lifecycle'
 import {
   deferUntilWslDistroRunning,
@@ -25,6 +25,7 @@ import { requireConfirmedRunning } from './wsl-occd-connection-errors'
 import { WslOCCdLivenessSupervisor } from './wsl-occd-liveness-supervisor'
 import { createWslOCCdHostTransport } from './wsl-occd-host-transport'
 import { openWslOCCdWatch } from './wsl-occd-watch'
+import { isWslHostIdleStopped } from '../host-lifecycle/wsl-host-idle-stop'
 
 function transportFor(distro: string, environmentId = defaultWslOCCdEnvironmentId(distro)) {
   return createWslOCCdHostTransport({
@@ -44,7 +45,7 @@ export function createWslOCCdLivenessSupervisor(options: {
   manager: WslOCCdConnectionManager
   bridgeActivity: WslOCCdBridgeActivity
   holder: WslDistroHolder
-  hasUserVisibleWork: (distro: string) => boolean
+  hasUserVisibleWork: (distro: string) => boolean | Promise<boolean>
 }): WslOCCdLivenessSupervisor {
   return new WslOCCdLivenessSupervisor({
     manager: options.manager,
@@ -69,6 +70,8 @@ export function createWslOCCdLivenessSupervisor(options: {
       ),
     collectCensus: collectWslOCCdCensus,
     hasUserVisibleWork: options.hasUserVisibleWork,
+    // Registered hosts use the default id; the idle-stop close lands before the exit's settle ends.
+    wasIdleStopped: (distro) => isWslHostIdleStopped(defaultWslOCCdEnvironmentId(distro)),
     deferUntilRunning: deferUntilWslDistroRunning,
     requireRunning: async (distro) =>
       requireConfirmedRunning(await readSettledConfirmedRunningWslDistros(distro), distro),

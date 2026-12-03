@@ -1,14 +1,20 @@
 import { createDispatchCreatorEvaluation } from './dispatch-creator-evaluation'
 import { requireOrchestrationAdmission } from '../addressing/orchestration-admission'
+import { canonicalOCCSessionId } from '../addressing/session-lineage/canonical-occ-session-id'
 
 import type { OrchestrationDb } from './orchestration-db'
-import type { OCCSessionId } from '../../../../shared/occ-session-address'
+import {
+  isOCCSessionId,
+  type OCCSessionId
+} from '../../../../shared/agent-session/identity/occ-session-address'
 import type { DispatchContextRow, RemoteDispatchAttachmentRow } from './orchestration-records'
 import { potentiallyLiveRemoteAttachmentSql } from './federation/remote-attachment-liveness'
 import {
   DISPATCH_CONTEXT_COLUMN_LIST,
   REMOTE_DISPATCH_ATTACHMENT_COLUMN_LIST
 } from './row-column-lists'
+
+export type DispatchCreatorTurnSource = NonNullable<DispatchContextRow['creator_turn_source']>
 
 /** The system root is internal host-local coordinator code; never let callers select it to bypass depth. */
 export type DispatchCreator =
@@ -21,31 +27,79 @@ export type DispatchCreator =
       processIncarnation?: string
       /** A structured worker's bare OCC session id, recorded beside its handle. */
       occSessionId?: OCCSessionId | null
+      turnSource?: DispatchCreatorTurnSource
     }
   /** A structured session with no terminal handle, identified by its OCC session id alone. */
-  | { kind: 'session'; occSessionId: OCCSessionId }
+  | { kind: 'session'; occSessionId: OCCSessionId; turnSource?: DispatchCreatorTurnSource }
 
 /** Creator identity to persist on a new row, so depth can later tell delegation from bookkeeping. */
 export function recordedCreatorIdentity(creator: DispatchCreator): {
   creatorHandle: string | null
   creatorPaneKey: string | null
   creatorOCCSessionId: OCCSessionId | null
+  creatorTurnSource: DispatchCreatorTurnSource | null
 } {
   if (creator.kind === 'system') {
-    return { creatorHandle: null, creatorPaneKey: null, creatorOCCSessionId: null }
+    return {
+      creatorHandle: null,
+      creatorPaneKey: null,
+      creatorOCCSessionId: null,
+      creatorTurnSource: null
+    }
   }
+  const creatorTurnSource = creator.turnSource ?? null
   if (creator.kind === 'session') {
     return {
       creatorHandle: null,
       creatorPaneKey: null,
-      creatorOCCSessionId: creator.occSessionId
+      creatorOCCSessionId: creator.occSessionId,
+      creatorTurnSource
     }
   }
   return {
     creatorHandle: creator.handle,
     creatorPaneKey: creator.paneKey ?? null,
-    creatorOCCSessionId: creator.occSessionId ?? null
+    creatorOCCSessionId: creator.occSessionId ?? null,
+    creatorTurnSource
   }
+}
+
+export type RecordedCreatorIdentity = ReturnType<typeof recordedCreatorIdentity>
+
+export type CreatorTurnSourcePredecessor = {
+  creator_handle: string | null
+  creator_occ_session_id: string | null
+  creator_turn_source: DispatchCreatorTurnSource | null
+}
+
+function sameCreatorParty(
+  creator: Pick<RecordedCreatorIdentity, 'creatorHandle' | 'creatorOCCSessionId'>,
+  predecessor: Pick<CreatorTurnSourcePredecessor, 'creator_handle' | 'creator_occ_session_id'>
+): boolean {
+  if (creator.creatorOCCSessionId && predecessor.creator_occ_session_id) {
+    if (!isOCCSessionId(predecessor.creator_occ_session_id)) {
+      return false
+    }
+    return (
+      canonicalOCCSessionId(creator.creatorOCCSessionId) ===
+      canonicalOCCSessionId(predecessor.creator_occ_session_id)
+    )
+  }
+  return Boolean(creator.creatorHandle && creator.creatorHandle === predecessor.creator_handle)
+}
+
+/** A same-creator retry or follow-up keeps `'connector'` when the current turn has no source of its own. */
+export function inheritConnectorTurnSource(
+  creator: RecordedCreatorIdentity,
+  predecessors: readonly (CreatorTurnSourcePredecessor | undefined)[]
+): RecordedCreatorIdentity {
+  if (creator.creatorTurnSource !== null) {
+    return creator
+  }
+  const inherited = predecessors.some(
+    (earlier) => earlier?.creator_turn_source === 'connector' && sameCreatorParty(creator, earlier)
+  )
+  return inherited ? { ...creator, creatorTurnSource: 'connector' } : creator
 }
 
 /** The live Dispatch this creator is itself working on, found the way its identity is recorded. */
@@ -88,6 +142,14 @@ function findPotentiallyLiveAttachmentsForCreator(
   return rows
 }
 
+/** Whether the creator's own live Dispatch starts its workers as chats: the row depth reads, one indexed lookup. */
+export function creatorStartsChatWorkers(this: OrchestrationDb, creator: DispatchCreator): boolean {
+  return (
+    creator.kind !== 'system' &&
+    findActiveDispatchForCreator.call(this, creator)?.chat_lineage === 1
+  )
+}
+
 export function resolveCreatorDepth(this: OrchestrationDb, creator: DispatchCreator): number {
   return (
     requireOrchestrationAdmission(
@@ -120,6 +182,7 @@ export function liveDispatchCreatorEvaluation(db: OrchestrationDb, creator: Disp
 }
 
 export type DispatchDepthMethods = {
+  creatorStartsChatWorkers: typeof creatorStartsChatWorkers
   resolveCreatorDepth: typeof resolveCreatorDepth
   resolveCreatorDispatchId: typeof resolveCreatorDispatchId
   resolveChildDispatchDepth: typeof resolveChildDispatchDepth
@@ -127,6 +190,7 @@ export type DispatchDepthMethods = {
 
 export function attachDispatchDepth(ctor: { prototype: object }): void {
   Object.assign(ctor.prototype, {
+    creatorStartsChatWorkers,
     resolveCreatorDepth,
     resolveCreatorDispatchId,
     resolveChildDispatchDepth

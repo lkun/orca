@@ -100,6 +100,9 @@ fingerprint OCC did not give you. New capabilities or changed commands print a n
 
 - `engines.occ` must cover the newest `Since` you use (`references/manifest.md`); components,
   build-less entries and leaving out `publisher` need `>=1.4.246`. Ids starting `occ-` are reserved.
+- `plugin validate` also checks each literal `occ.host.call('name')`: an unknown or proposed
+  method fails (warns when the plugin feature-detects with `occ.host.has`); one newer than `engines.occ` or
+  wrong for the surface warns. The plugin directory runs it on the latest OCC release.
 - `update(atom, fn)` takes an updater only; `set(atom, value)` stores a value. Both throw while
   rendering. Components panels have no hooks and no DOM: state lives in atoms.
 - Keyed atoms (`atom('draft', '')`) survive a hot reload; unkeyed ones and module variables reset.

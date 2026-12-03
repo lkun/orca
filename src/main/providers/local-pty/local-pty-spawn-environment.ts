@@ -1,20 +1,20 @@
 import { mergeGitConfigEnvProtocol } from '../../../shared/git/commands/git-credential-prompt-env'
-import { restoreManagedDataAccountEnvironment } from '../../../shared/managed-data-account-environment'
-import {
-  OCC_IMAGE_PROTOCOL_ENV,
-  OCC_IMAGE_PROTOCOL_VALUE
-} from '../../../shared/terminal/images/terminal-image-protocol'
+import { restoreManagedDataAccountEnvironment } from '../../../shared/agent-launch/environment/managed-data-account-environment'
+import { OCC_IMAGE_PROTOCOL_ENV } from '../../../shared/terminal/images/terminal-image-protocol'
 import { removeAppImageRuntimeEnv } from '../../pty/shell-startup/appimage-terminal-env'
 import { removeChromiumDisabledSessionBus } from '../../pty/shell-startup/chromium-session-bus-env'
+import { removeChromiumCrashpadPipeName } from '../../pty/shell-startup/chromium-crashpad-pipe-env'
 import { stripInheritedBuildModeEnv } from '../../pty/shell-startup/build-mode-env'
 import { stripPiProcessOwnerEnv } from '../../pty/shell-startup/pi-process-owner-env'
 import { removeInheritedNoColor } from '../../pty/shell-startup/terminal-color-env'
+import { stampInheritedTmuxEnv } from '../../pty/shell-startup/inherited-tmux-env'
 import { isWindowsGitBashShellPath } from '../../pty/shell-startup/git-bash'
 import { applyScrubSafeAgentEnvAliases } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import { removeUnspecifiedPaneIdentityEnv } from './local-pty-launch-context'
 import type { LocalPtyLaunchPlan } from './local-pty-launch-plan'
 import type { LocalPtyProviderOptions } from './local-pty-provider-types'
-import type { PtySpawnOptions } from '../pty-provider-contract'
+import type { PtySpawnOptions } from '../pty/provider-contract'
+import { stripInheritedAgentSessionEnv } from '../../../shared/agent-launch/startup/parent-agent-session-env'
 
 /** Pane ownership must be fresh even when OCC itself was launched inside an agent. */
 export function buildLocalPtySpawnEnvironment(args: {
@@ -58,6 +58,7 @@ export function buildInheritedLocalPtyEnvironment(
 ): Record<string, string> {
   const inheritedEnv = stripInheritedBuildModeEnv(process.env)
   restoreManagedDataAccountEnvironment(inheritedEnv)
+  removeChromiumCrashpadPipeName(inheritedEnv)
   const spawnEnv: Record<string, string> = {
     ...mergeGitConfigEnvProtocol(inheritedEnv, explicitEnv),
     TERM: 'xterm-256color',
@@ -66,14 +67,18 @@ export function buildInheritedLocalPtyEnvironment(
     // TUIs gate features on version; plain-node/test launches lack the app version.
     TERM_PROGRAM_VERSION: process.env.OCC_APP_VERSION ?? '0.0.0-dev',
     // supports-hyperlinks rejects OCC by name despite xterm supporting OSC 8; force support.
-    FORCE_HYPERLINK: '1',
-    [OCC_IMAGE_PROTOCOL_ENV]: OCC_IMAGE_PROTOCOL_VALUE
+    FORCE_HYPERLINK: '1'
   } satisfies Record<string, string>
+  if (explicitEnv?.[OCC_IMAGE_PROTOCOL_ENV] === undefined) {
+    delete spawnEnv[OCC_IMAGE_PROTOCOL_ENV]
+  }
   removeUnspecifiedPaneIdentityEnv(spawnEnv, explicitEnv)
+  stampInheritedTmuxEnv(spawnEnv, explicitEnv)
   stripPiProcessOwnerEnv(spawnEnv)
   removeAppImageRuntimeEnv(spawnEnv)
   removeChromiumDisabledSessionBus(spawnEnv)
   removeInheritedNoColor(spawnEnv)
+  stripInheritedAgentSessionEnv(spawnEnv, { launchEnv: explicitEnv, envToDelete })
   for (const key of envToDelete) {
     delete spawnEnv[key]
   }
@@ -93,6 +98,10 @@ export function enforceLocalPtySpawnEnvironmentOverrides(
   finalEnv: Record<string, string>
 ): void {
   stripPiProcessOwnerEnv(finalEnv)
+  stripInheritedAgentSessionEnv(finalEnv, {
+    launchEnv: spawn.env,
+    envToDelete: spawn.envToDelete
+  })
   for (const key of spawn.envToDelete ?? []) {
     delete finalEnv[key]
   }

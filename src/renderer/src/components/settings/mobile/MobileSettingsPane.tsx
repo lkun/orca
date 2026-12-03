@@ -8,15 +8,15 @@ import {
 } from './mobile-settings-search'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
-import { MobileRelayBetaNotice } from './pairing/MobileRelayBetaNotice'
+import { MobileRelayBetaNotice } from '../../mobile/pairing/MobileRelayBetaNotice'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 const OCC_IOS_APP_STORE_URL = 'https://apps.apple.com/app/occ-ide/id6766130217'
-const OCC_ANDROID_APK_URL = 'https://www.onocc.dev/download/android'
+const OCC_ANDROID_APK_URL = 'https://occ.dev/download/android'
 
 export function MobileSettingsPane(): React.JSX.Element {
   const t = useTranslate()
-  const showMobileButton = useAppStore((s) => s.settings?.showMobileButton !== false)
+  const showMobileButton = useAppStore((s) => s.settings?.showMobileButton === true)
   const updateSettings = useAppStore((s) => s.updateSettings)
 
   return (
@@ -61,8 +61,8 @@ export function MobileSettingsPane(): React.JSX.Element {
 
         <SearchableSetting
           title={t(
-            'auto.components.settings.MobileSettingsPane.1de96ec8a6',
-            'Show OCC Mobile Button'
+            'auto.components.settings.MobileSettingsPane.49089c92b3',
+            'Show OCC Mobile button'
           )}
           description={t(
             'auto.components.settings.MobileSettingsPane.682293cadf',
@@ -73,8 +73,8 @@ export function MobileSettingsPane(): React.JSX.Element {
           {/* Why: the in-page removal toast points users to Settings > Mobile. */}
           <SettingsSwitchRow
             label={t(
-              'auto.components.settings.MobileSettingsPane.1de96ec8a6',
-              'Show OCC Mobile Button'
+              'auto.components.settings.MobileSettingsPane.49089c92b3',
+              'Show OCC Mobile button'
             )}
             description={t(
               'auto.components.settings.MobileSettingsPane.d4f2b65f30',

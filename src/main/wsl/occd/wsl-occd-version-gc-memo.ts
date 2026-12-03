@@ -27,7 +27,3 @@ export async function pruneWslOCCdVersionsUntilClean(
     cleanHosts.add(key)
   }
 }
-
-export function resetWslOCCdVersionGcMemoForTests(): void {
-  cleanHosts.clear()
-}

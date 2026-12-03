@@ -3,14 +3,21 @@ import {
   relayArtifactFilenames,
   RELAY_INSTALL_COMPLETE_FILENAME,
   RELAY_VERSION_FILENAME
-} from '../../ssh/relay-install-artifacts'
+} from '../../ssh/legacy-relay/endpoints/relay-install-artifacts'
 import {
   occdArtifactFilenames,
+  OCCD_CLI_ENTRY_FILENAME,
+  OCCD_CLI_PACKAGE_FILENAME,
   OCCD_INSTALL_COMPLETE_FILENAME,
   OCCD_RUNTIMES_DIRNAME,
+  OCCD_SERVER_TARGET_FILENAME,
   OCCD_VERSION_FILENAME
-} from '../../../shared/occd-artifacts'
-import { isWindowsRemoteHost, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { occdStandaloneTargetNativeArtifacts } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-artifacts'
+import {
+  isWindowsRemoteHost,
+  type RemoteHostPlatform
+} from '../../ssh/remote-host/ssh-remote-platform'
 
 type RemoteInstallModelId = 'relay' | 'occd'
 
@@ -43,6 +50,16 @@ export const OCCD_INSTALL_MODEL: RemoteInstallModel = {
   installCompleteFilename: OCCD_INSTALL_COMPLETE_FILENAME,
   // libc does not change slot filenames; require the manifest for hashed page assets.
   requiredArtifacts: (host) => occdArtifactFilenames(`${host.os}-${host.arch}`, [])
+}
+
+export const OCCD_STANDALONE_INSTALL_MODEL: RemoteInstallModel = {
+  ...OCCD_INSTALL_MODEL,
+  requiredArtifacts: (host) => [
+    ...occdStandaloneTargetNativeArtifacts(`${host.os}-${host.arch}`),
+    OCCD_CLI_ENTRY_FILENAME,
+    OCCD_CLI_PACKAGE_FILENAME,
+    OCCD_SERVER_TARGET_FILENAME
+  ]
 }
 
 export const REMOTE_INSTALL_MODELS: readonly RemoteInstallModel[] = [

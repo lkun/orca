@@ -1,5 +1,5 @@
-import type { CommandSpec } from '../args'
-import { LOCAL_COMMAND_FLAGS } from '../args'
+import type { CommandSpec } from '../discovery/command-spec'
+import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 const SELECTOR_NOTE =
   '--environment names a managed OCC server this machine deployed over SSH (see `occ environment list`); it is a selector here, not a routing flag.'
@@ -18,10 +18,11 @@ export const MANAGED_SERVER_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['environment', 'update'],
     summary: 'Update a managed OCC server to this build’s version',
-    usage: 'occ environment update --environment <selector> [--force] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment', 'force'],
+    usage: 'occ environment update --environment <selector> [--force [--yes]] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment', 'force', 'yes'],
     notes: [
       'Without --force, an update that would restart over running terminals is deferred and reported, not applied.',
+      'When the server cannot count its terminals, --force alone still defers. --force --yes goes ahead only if no terminal daemon is running, and terminals the server runs itself end, the same as Update anyway in Settings > OCC on your SSH hosts.',
       SELECTOR_NOTE,
       DESKTOP_NOTE
     ],
@@ -69,11 +70,12 @@ export const MANAGED_SERVER_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['environment', 'forget'],
     destructive: true,
-    summary: 'Unlink a managed OCC server whose SSH host is gone, without stopping it',
+    summary: 'Unlink a managed OCC server (SSH or WSL host) without stopping it',
     usage: 'occ environment forget --environment <selector> --yes [--json]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment', 'yes'],
     notes: [
       'Removes the server from this machine without contacting its host, so the SSH host can then be removed. Use it when the host was deleted or can never be reached again. Requires --yes.',
+      'For a WSL host, removes the host from this machine without contacting its distro, for example when OCC can no longer reach its server there.',
       'Nothing on the host is stopped: if it comes back, occd may still be running there.',
       'The SSH host is left disconnected, since no OCC server serves it any more. Connecting it again (Connect in OCC) sets its server up again, relinking one still running there.',
       SELECTOR_NOTE,

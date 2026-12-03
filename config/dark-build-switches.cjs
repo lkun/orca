@@ -4,9 +4,9 @@ const { join } = require('node:path')
 // Only main-valued switches compile dark paths; marked main/mobile-web/occd/template outputs cannot ship.
 // Packaging and release templates also reject enabled switch environment variables.
 const DARK_BUILD_SWITCHES = [
-  // src/shared/layout-owner-switch.ts
+  // src/shared/workspace-layout/layout-owner-switch.ts
   { variable: 'OCC_LAYOUT_OWNER', off: 'window' },
-  // src/shared/sidebar-inputs-switch.ts
+  // src/shared/sidebar-list/feed/sidebar-inputs-switch.ts
   { variable: 'OCC_SIDEBAR_INPUTS', off: 'window' }
 ]
 

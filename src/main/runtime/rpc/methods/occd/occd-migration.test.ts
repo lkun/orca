@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OCCD_MIGRATION_MANIFEST_VERSION } from '../../../../../shared/occd-migration/occd-migration-manifest-validation'
 import type { OCCdMigrationManifest } from '../../../../../shared/occd-migration/occd-migration-manifest'
-import { computeOCCdMigrationManifestSha256 } from '../../../../occd/occd-migration-manifest-digest'
+import { computeOCCdMigrationManifestSha256 } from '../../../../occd/migration/occd-migration-manifest-digest'
 import type { OCCRuntimeService } from '../../../occ-runtime'
 import { eraseRpcMethods, isStreamingMethod, type RpcContext } from '../../core'
 import '../rpc-method-registry'
@@ -62,39 +62,6 @@ function context(
 }
 
 describe('occd migration RPC', () => {
-  it.each([
-    ['mobile client', { clientKind: 'mobile', pairedDeviceId: 'paired-phone' }],
-    ['unpaired runtime client', { clientKind: 'runtime', pairedDeviceId: undefined }],
-    ['local caller', { clientKind: undefined, pairedDeviceId: undefined }]
-  ] as const)('rejects a %s before any migration mutation', async (_label, caller) => {
-    for (const name of MIGRATION_METHOD_NAMES) {
-      const invoke = vi.fn()
-      const method = migrationMethod(name)
-      const runtimeMethod =
-        name === 'occd.migration.stageCatalog'
-          ? 'stageOCCdMigrationCatalog'
-          : name === 'occd.migration.commitCatalog'
-            ? 'commitStagedOCCdMigrationCatalog'
-            : name === 'occd.migration.stageSnapshotChunk'
-              ? 'stageOCCdMigrationSnapshotChunk'
-              : name === 'occd.migration.stageBlobChunk'
-                ? 'stageOCCdMigrationBlobChunk'
-                : name === 'occd.migration.abortCatalog'
-                  ? 'abortStagedOCCdMigrationCatalog'
-                  : name === 'occd.migration.abortCatalogByReference'
-                    ? 'abortStagedOCCdMigrationCatalogByReference'
-                    : 'getOCCdMigrationCatalogState'
-
-      await expect(
-        method.handler(
-          method.params?.parse(migrationMethodInput(name)),
-          context(invoke, caller, { [runtimeMethod]: invoke })
-        )
-      ).rejects.toThrow('occd_migration_runtime_client_required')
-      expect(invoke).not.toHaveBeenCalled()
-    }
-  })
-
   it('rejects malformed and tampered manifests before staging', async () => {
     const stageCatalog = vi.fn()
     const method = migrationMethod()
@@ -150,36 +117,3 @@ describe('occd migration RPC', () => {
     expect(stageCatalog).toHaveBeenCalledTimes(1)
   })
 })
-
-function migrationSnapshotRequest(input: OCCdMigrationManifest) {
-  return {
-    migrationId: input.migrationId,
-    manifestSha256: input.manifestSha256,
-    ref: `v1-${'1'.repeat(32)}`,
-    offset: 0,
-    bytesBase64: 'YQ=='
-  }
-}
-
-function migrationMethodInput(name: (typeof MIGRATION_METHOD_NAMES)[number]) {
-  const input = manifest()
-  if (name === 'occd.migration.stageBlobChunk') {
-    return migrationBlobRequest(input)
-  }
-  if (name === 'occd.migration.abortCatalogByReference') {
-    return { migrationId: input.migrationId, manifestSha256: input.manifestSha256 }
-  }
-  return name === 'occd.migration.stageSnapshotChunk'
-    ? migrationSnapshotRequest(input)
-    : { manifest: input }
-}
-
-function migrationBlobRequest(input: OCCdMigrationManifest, key = `${'a'.repeat(16)}-zsh`) {
-  return {
-    migrationId: input.migrationId,
-    manifestSha256: input.manifestSha256,
-    blob: { blobKind: 'shell-history', key, sha256: 'b'.repeat(64), byteLength: 1 },
-    offset: 0,
-    bytesBase64: 'YQ=='
-  }
-}

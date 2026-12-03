@@ -1,5 +1,5 @@
 import { net } from 'electron'
-import type { ChangelogData } from '../../../shared/update-status-types'
+import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { compareVersions } from './updater-fallback'
 
 type ChangelogEntry = {
@@ -10,7 +10,7 @@ type ChangelogEntry = {
   releaseNotesUrl: string
 }
 
-const CHANGELOG_URL = 'https://onocc.dev/changelog'
+const CHANGELOG_URL = 'https://occ.dev/changelog'
 
 function isValidEntry(entry: ChangelogEntry): boolean {
   return (
@@ -29,7 +29,7 @@ export async function fetchChangelog(
   incomingVersion: string,
   localVersion: string
 ): Promise<ChangelogData | null> {
-  const res = await net.fetch('https://onocc.dev/whats-new/changelog.json', {
+  const res = await net.fetch('https://occ.dev/whats-new/changelog.json', {
     signal: AbortSignal.timeout(5000)
   })
   if (!res.ok) {

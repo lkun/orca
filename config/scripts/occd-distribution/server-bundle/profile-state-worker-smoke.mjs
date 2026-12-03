@@ -11,15 +11,15 @@ import { describeProcessFailure } from '../../tool-invocation/process-failure-me
 import {
   OCCD_PROFILE_PREFLIGHT_FLAG,
   parseOCCdProfilePreflight
-} from '../../../../src/shared/occd-profile-preflight.ts'
-import { OCCD_SERVER_ENTRY_FILENAME } from '../../../../src/shared/occd-artifacts.ts'
-import { NODE_RUNTIME_PIN } from '../../../../src/shared/node-runtime-pin.ts'
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-profile-preflight.ts'
+import { OCCD_SERVER_ENTRY_FILENAME } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
+import { NODE_RUNTIME_PIN } from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
 
 async function initializeFixture(directory, databasePath, profileId) {
   const fixture = join(directory, 'initialize.cjs')
   await build({
     stdin: {
-      contents: `import { openProfileStateDatabase } from './src/main/persistence/profile-state/profile-state-database';
+      contents: `import { openProfileStateDatabase } from './src/main/persistence/profile-state/database/profile-state-database';
         export function initialize(path, profileId) { openProfileStateDatabase(path, profileId).db.close() }`,
       resolveDir: resolve(import.meta.dirname, '../../../..'),
       sourcefile: 'profile-state-build-fixture.ts'

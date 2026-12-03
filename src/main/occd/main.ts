@@ -1,52 +1,58 @@
 import '../memory/host-malloc-tunables-claim'
+import '../ipc/pty/host-env/inherited-occ-identity-claim'
 import process from 'node:process'
-import { main } from './occd-command-startup'
-import { resolveOCCdExitCode } from './occd-exit-code'
+import { main } from './serve-startup/occd-command-startup'
+import { resolveOCCdExitCode } from './serve-startup/occd-exit-code'
 import { reserveServeStdoutForReadiness } from '../server/serve-stdout-boundary'
-import { runOCCdNativePreflightVerdict } from './occd-native-preflight'
+import { runOCCdNativePreflightVerdict } from './native-runtime/occd-native-preflight'
 import {
   OCCD_PROFILE_PREFLIGHT_FLAG,
   OCCD_STARTUP_PREFLIGHT_FLAG
-} from '../../shared/occd-profile-preflight'
-import { onNodePtyLoadFailure } from '../providers/node-pty-load-failure'
+} from '../../shared/remote-runtime/occd-distribution/occd-profile-preflight'
+import { onNodePtyLoadFailure } from '../providers/pty/node-pty-load-failure'
 import {
   confirmBundledOCCdStartupQualified,
   discardBundledOCCdStartupQualification,
   forgetBundledOCCdStartupQualification,
   preflightBundledOCCdStartup,
   runOCCdProfilePreflight
-} from './occd-profile-preflight'
-import { assertOCCdServerRuntime } from './occd-bundled-runtime'
+} from './runtime-launch/occd-profile-preflight'
+import { assertOCCdServerRuntime } from './runtime-launch/occd-bundled-runtime'
 import {
   formatOCCdNativePreflightReport,
   OCCD_NATIVE_PREFLIGHT_FLAG
-} from '../../shared/occd-native-preflight-report'
+} from '../../shared/remote-runtime/occd-distribution/occd-native-preflight-report'
 import {
   OCCD_CANCEL_MANAGED_STOP_FLAG,
   OCCD_COMPLETE_MANAGED_STOP_FLAG
-} from '../../shared/occd-stop-request'
+} from '../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 import {
   OCCD_WINDOWS_BREAKAWAY_CONTRACT,
   WINDOWS_BREAKAWAY_LAUNCH_FLAG
-} from '../../shared/windows-breakaway-launch'
-import { runWindowsBreakawayLaunchIfRequested } from '../../shared/windows-breakaway-launcher'
-import { parseArgs } from './occd-command-arguments'
-import { OCCD_RECLAIM_STALE_LOCK_FLAG } from '../../shared/occd-stale-lock-reclaim'
+} from '../../shared/remote-runtime/occd-lifecycle/windows-breakaway-launch'
+import { runWindowsBreakawayLaunchIfRequested } from './runtime-launch/windows-breakaway-launcher'
+import { parseArgs } from './serve-startup/occd-command-arguments'
+import { OCCD_RECLAIM_STALE_LOCK_FLAG } from '../../shared/remote-runtime/occd-lifecycle/occd-stale-lock-reclaim'
+import { installFatalSignalListenerGuard } from '../crash-reporting/fatal-signal-listener-guard'
+import { resolveRustDaemonBinary } from '../daemon/launch/rust-daemon-launch'
+import { OCCD_STARTUP_FAILURE_PREFIX } from '../../shared/remote-runtime/occd-lifecycle/occd-startup-failure'
 
-// A resolved plain-Node module graph proves the build guard; skip probes, ports and data-root locks.
-if (process.argv.includes('--occd-smoke-load-check')) {
-  process.exit(0)
-}
+// A fatal V8 trap must crash, never spin on a JS fault-signal listener.
+installFatalSignalListenerGuard()
 
 function failStartup(error: unknown): void {
-  console.error('occd: failed to start:', error)
+  console.error(OCCD_STARTUP_FAILURE_PREFIX, error)
   // Distinguish configuration refusals so supervisors cannot restart-spin on them.
   process.exit(resolveOCCdExitCode(error))
 }
 
-// One-shot launch and stop commands must skip server startup and preflights.
-if (process.argv[2] === '--occd-structured-provider-load-check') {
-  void import('./occd-structured-provider-smoke')
+// A resolved plain-Node module graph proves the build guard; skip probes, ports and data-root locks.
+if (process.argv.includes('--occd-smoke-load-check')) {
+  // Activation loads lazily at startup; load it here so the guard still covers its graph.
+  void import('../backend/core-runtime-activation').then(() => process.exit(0), failStartup)
+} else if (process.argv[2] === '--occd-structured-provider-load-check') {
+  // One-shot launch and stop commands must skip server startup and preflights.
+  void import('./native-runtime/occd-structured-provider-smoke')
     .then(({ smokeLoadOCCdStructuredProviders }) => smokeLoadOCCdStructuredProviders())
     .then(() => process.exit(0))
     .catch(failStartup)
@@ -56,12 +62,14 @@ if (process.argv[2] === '--occd-structured-provider-load-check') {
   process.argv[2] === OCCD_COMPLETE_MANAGED_STOP_FLAG ||
   process.argv[2] === OCCD_CANCEL_MANAGED_STOP_FLAG
 ) {
-  void import('./occd-managed-stop-command').then(({ runOCCdManagedStopCommandAndExit }) =>
-    runOCCdManagedStopCommandAndExit(process.argv.slice(2))
+  void import('./host-lifecycle/managed-stop/occd-managed-stop-command').then(
+    ({ runOCCdManagedStopCommandAndExit }) =>
+      runOCCdManagedStopCommandAndExit(process.argv.slice(2))
   )
 } else if (process.argv[2] === OCCD_RECLAIM_STALE_LOCK_FLAG) {
-  void import('./occd-stale-lock-reclaim').then(({ runOCCdStaleLockReclaimCommandAndExit }) =>
-    runOCCdStaleLockReclaimCommandAndExit(process.argv.slice(2))
+  void import('./instance-lock/occd-stale-lock-reclaim').then(
+    ({ runOCCdStaleLockReclaimCommandAndExit }) =>
+      runOCCdStaleLockReclaimCommandAndExit(process.argv.slice(2))
   )
 } else {
   startOCCdProcess()
@@ -77,11 +85,25 @@ function startOCCdProcess(): void {
     assertOCCdServerRuntime()
     const flag = process.argv[2]
     if (flag === OCCD_NATIVE_PREFLIGHT_FLAG && process.argv.length === 3) {
-      void import('./node-pty-precondition').then(({ checkNodePtyPrecondition }) => {
-        const verdict = checkNodePtyPrecondition()
-        const report = formatOCCdNativePreflightReport(verdict.status, verdict.reason ?? null)
-        process.stdout.write(`${report}\n`, () => process.exit(0))
-      }, failStartup)
+      void resolveRustDaemonBinary()
+        .then((rustBin) => {
+          if (rustBin) {
+            const report = formatOCCdNativePreflightReport('ok', null)
+            process.stdout.write(`${report}\n`, () => process.exit(0))
+            return
+          }
+          return import('./native-runtime/node-pty-precondition').then(
+            ({ checkNodePtyPrecondition }) => {
+              const verdict = checkNodePtyPrecondition()
+              const report = formatOCCdNativePreflightReport(
+                verdict.status,
+                verdict.reason ?? null
+              )
+              process.stdout.write(`${report}\n`, () => process.exit(0))
+            }
+          )
+        })
+        .catch(failStartup)
     } else if (
       (flag === OCCD_STARTUP_PREFLIGHT_FLAG && process.argv.length === 4) ||
       (flag === OCCD_PROFILE_PREFLIGHT_FLAG &&
@@ -98,11 +120,14 @@ function startOCCdProcess(): void {
       // Stdout is the readiness API; send incidental diagnostics to stderr.
       reserveServeStdoutForReadiness()
       void preflightBundledOCCdStartup()
-        .then((qualified) => {
+        .then(async (qualified) => {
           onNodePtyLoadFailure(() => void discardBundledOCCdStartupQualification())
-          // Probe before deferred node-pty loading can crash this process; a slot qualified on this
-          // unchanged host passed it on its last launch.
-          if (runOCCdNativePreflightVerdict({ qualified }) !== 'ok') {
+          // Probe before deferred node-pty loading can crash this process; skip when the Rust
+          // occ-terminal-host binary is active or a slot qualified on this unchanged host.
+          const rustDaemonActive = (await resolveRustDaemonBinary()) !== null
+          if (
+            runOCCdNativePreflightVerdict({ qualified: qualified || rustDaemonActive }) !== 'ok'
+          ) {
             forgetBundledOCCdStartupQualification()
           }
           return main()

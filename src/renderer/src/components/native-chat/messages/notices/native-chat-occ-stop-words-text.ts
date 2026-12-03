@@ -3,7 +3,7 @@ import {
   NATIVE_CHAT_OCC_STOP_COPY as COPY,
   type NativeChatOCCStopCopyId,
   type NativeChatOCCStopSay
-} from '../../../../../../shared/native-chat/native-chat-occ-stop-words'
+} from '../../../../../../shared/native-chat/transcript/continuation/native-chat-occ-stop-words'
 
 const PIECES: Record<NativeChatOCCStopCopyId, (machine: string | undefined) => string> = {
   update: (machine) =>
@@ -12,6 +12,10 @@ const PIECES: Record<NativeChatOCCStopCopyId, (machine: string | undefined) => s
     translate('components.native-chat.notices.occStopQuit', COPY.quit, { machine }),
   crash: (machine) =>
     translate('components.native-chat.notices.occStopCrash', COPY.crash, { machine }),
+  reboot: (machine) =>
+    translate('components.native-chat.notices.occStopReboot', COPY.reboot, { machine }),
+  rebootUnnamed: () =>
+    translate('components.native-chat.notices.occStopRebootUnnamed', COPY.rebootUnnamed),
   remote: (machine) =>
     translate('components.native-chat.notices.occStopRemote', COPY.remote, { machine }),
   canContinue: () =>

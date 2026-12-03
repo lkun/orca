@@ -1,17 +1,20 @@
 // Stop waking a managed occd that keeps dying; an explicit Connect re-arms automatic starts.
-import { OCCdUnexpectedExitSchema } from '../../../shared/occd-unexpected-exit'
+import { OCCdUnexpectedExitSchema } from '../../../shared/remote-runtime/occd-lifecycle/occd-unexpected-exit'
 import { RemoteRuntimeClientError } from '../../../shared/remote-runtime/remote-runtime-client-error'
-import type { OCCdHealth } from '../../occd/occd-health'
-import { isOCCdLaunchFailure, occdLaunchFailureRanProcess } from '../../ssh/occd-launch-failure'
-import { occdSlotDir, type OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import { isWindowsRemoteHost, joinRemotePath } from '../../ssh/ssh-remote-platform'
+import type { OCCdHealth } from '../../occd/diagnostics/occd-health'
+import {
+  isOCCdLaunchFailure,
+  occdLaunchFailureRanProcess
+} from '../activation/occd-launch-failure'
+import { occdSlotDir, type OCCdSlotOptions } from '../activation/occd-recovery-slot'
+import { isWindowsRemoteHost, joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 import { execOCCdRemote } from '../install/occd-remote-runtime-control'
 import { readOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import { OCCD_LOG_FILENAME } from '../install/occd-remote-host-support'
 import { withOCCdLogTail } from '../install/occd-remote-log-tail'
 import { readBoundedOCCdRemoteRecord } from '../install/occd-remote-record-file'
-import { OCCD_LOCK_FILE_NAME } from '../../occd/occd-instance-lock'
-import { MAX_OCCD_LOCK_BYTES } from '../../occd/occd-instance-lock-reclaim'
+import { OCCD_LOCK_FILE_NAME } from '../../occd/instance-lock/occd-instance-lock'
+import { MAX_OCCD_LOCK_BYTES } from '../../occd/instance-lock/occd-instance-lock-reclaim'
 import { ManagedOCCdEventWindow } from './occd-managed-event-window'
 import { wakeStoppedManagedOCCd } from './occd-managed-wake'
 

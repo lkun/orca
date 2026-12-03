@@ -4,11 +4,11 @@
  * the connect fails instead of booting the distro again.
  */
 import { onWslDistroGateNote } from '../discovery/wsl-background-distro-gate'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import type { WslDistroHolder } from '../discovery/wsl-distro-holder-types'
 import { WslDistroNotRunningError } from './wsl-occd-connection-errors'
-import type { WslOCCdDeployOptions } from './wsl-occd-deploy'
+import type { WslOCCdDeployOptions } from './wsl-occd-launch-contract'
 
 // A previous run's holder has no exit listener here; its process-table row is polled instead.
 export const ADOPTED_HOLDER_POLL_MS = 1_000

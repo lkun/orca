@@ -2,9 +2,9 @@ import {
   OCCD_NODE_RUNTIME_DIR_PREFIX,
   OCCD_NODE_RUNTIME_POSIX_EXECUTABLE,
   OCCD_RUNTIMES_DIRNAME
-} from '../../../shared/occd-artifacts'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
+import { RELAY_REMOTE_DIR } from './remote-install-root'
 import { OCCD_MACHINE_HOMES_DIRNAME } from '../host-state/occd-machine-home'
 
 /** POSIX shell glob words for occd's pinned Node runtimes; machine homes may hold other architectures, so callers must self-test each match. */

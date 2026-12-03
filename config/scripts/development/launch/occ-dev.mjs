@@ -12,6 +12,9 @@ const repoRoot = path.resolve(scriptDir, '..', '..', '..', '..')
 const cliEntry =
   process.env.OCC_DEV_CLI_ENTRY_PATH ?? path.join(repoRoot, 'out', 'cli', 'index.js')
 
+// Why: a production `occ` launcher marks its hop with this; it means nothing to the dev CLI.
+delete process.env.OCC_CLI_HANDOFF
+
 if (!existsSync(cliEntry)) {
   console.error("occ-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
   process.exit(1)
@@ -19,6 +22,17 @@ if (!existsSync(cliEntry)) {
 
 // Why: target the profile this checkout's `pnpm dev` uses (per-worktree in linked worktrees).
 process.env.OCC_USER_DATA_PATH = resolveDevCliUserDataPath({ repoRoot })
+// Why: in a session this is easy to mistake for the session's own CLI; stderr keeps stdout parseable.
+if (process.env.OCC_CLI_COMMAND) {
+  console.error(
+    `occ-dev: running this checkout's dev build on profile ${process.env.OCC_USER_DATA_PATH}, not this session's CLI (OCC_CLI_COMMAND=${process.env.OCC_CLI_COMMAND})`
+  )
+  // Why: the CLI puts OCC_CLI_COMMAND in recovery commands; replay them through this launcher,
+  // not the session's CLI. Windows never forwarded to it, and a .mjs path is not runnable there.
+  if (process.platform !== 'win32') {
+    process.env.OCC_CLI_COMMAND = scriptPath
+  }
+}
 // Why: custom dev profiles do not necessarily contain "occ-dev" in their path; carry explicit provenance into the CLI.
 process.env.OCC_DEV_CLI_INVOCATION = '1'
 

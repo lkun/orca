@@ -1,21 +1,28 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { OCCD_VERSION, occdArtifactFilenames } from '../../../../src/shared/occd-artifacts.ts'
+import {
+  OCCD_VERSION,
+  occdArtifactFilenames
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
+import { occdStandaloneArtifactFilenames } from '../../../../src/shared/remote-runtime/occd-distribution/occd-standalone-artifacts.ts'
 import { readOCCdMobileWebAssetFilenames } from './occd-mobile-web-bundle.mjs'
 
 /** The runtime enters through `.runtime-node`'s executableSha256 string, never its bytes (design D2). */
-export function computeOCCdFullVersion(artifactDir, { target, agentBrowserFilename }) {
+export function computeOCCdFullVersion(
+  artifactDir,
+  { target, agentBrowserFilename, standalone = false }
+) {
   const hash = createHash('sha256')
-  for (const filename of occdArtifactFilenames(
-    target,
-    readOCCdMobileWebAssetFilenames(artifactDir)
-  )) {
+  const filenames = standalone
+    ? occdStandaloneArtifactFilenames(target, readOCCdMobileWebAssetFilenames(artifactDir))
+    : occdArtifactFilenames(target, readOCCdMobileWebAssetFilenames(artifactDir))
+  for (const filename of filenames) {
     const artifactPath = join(artifactDir, filename)
     if (!existsSync(artifactPath)) {
       throw new Error(
         `occd declares ${filename} in OCCD_ARTIFACTS but never emitted it. Add the build ` +
-          'step, or drop it from src/shared/occd-artifacts.ts.'
+          'step, or drop it from src/shared/remote-runtime/occd-distribution/occd-artifacts.ts.'
       )
     }
     hash.update(readFileSync(artifactPath))

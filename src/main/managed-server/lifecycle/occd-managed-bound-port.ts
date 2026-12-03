@@ -3,7 +3,7 @@ import {
   getRuntimeSshAccess,
   type KnownRuntimeEnvironment
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { ServeReadiness } from '../../server/serve-readiness'
 import { managedOCCdInstallDir } from './occd-managed-runtime-context'
 import { resolveOCCdRemoteContext } from '../install/occd-remote-context'
@@ -15,7 +15,7 @@ import {
   execOCCdRemote,
   type OCCdRemoteExecTarget
 } from '../install/occd-remote-runtime-control'
-import type { OCCdHostTarget, OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTarget, OCCdHostTransport } from '../install/occd-host-transport'
 import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing'
 
 export type OCCdTunnelPortInput = {

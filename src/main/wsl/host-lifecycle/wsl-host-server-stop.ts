@@ -1,13 +1,14 @@
 /** Stop terminals by handle, then managed-decommission occd/daemon. Claim stopped only with zero-session census, exact serving-occd identity and retired daemon evidence. */
 import { z } from 'zod'
-import { errorMessage } from '../../../shared/error-message'
-import type { OCCdDecommissionResult } from '../../../shared/occd-decommission'
-import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/occd-managed-runtime'
-import type { OCCdTerminalCensus } from '../../../shared/occd-terminal-census'
-import type { RuntimeTerminalListResult } from '../../../shared/runtime-terminal-contracts'
-import { wslHostServerStopReason } from '../../../shared/wsl-host-failure-copy'
-import type { WslHostServerStop } from '../../../shared/wsl-host-types'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { errorMessage } from '../../../shared/errors/error-message'
+import type { OCCdDecommissionResult } from '../../../shared/remote-runtime/occd-lifecycle/occd-decommission'
+import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import type { RuntimeTerminalListResult } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
+import { wslHostServerStopReason } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-failure-copy'
+import type { WslHostServerStop } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 import { readRemoteOCCdManagedStopTarget } from '../../managed-server/lifecycle/occd-managed-remote-stop'
 import { managedOCCdSlot } from '../../managed-server/lifecycle/occd-managed-runtime-context'
 import { resolveOCCdRemoteContext } from '../../managed-server/install/occd-remote-context'
@@ -121,19 +122,22 @@ export async function stopWslHostServer(steps: WslHostServerStopSteps): Promise<
 
 /** Use saved environment pairing and routed RPC for removal, never the bridge's raw pairing offer. */
 export type WslHostRuntimeAccess = {
-  isReady?: (environmentId: string) => boolean
+  isReady?: (environmentId: string) => boolean | Promise<boolean>
   call: (environmentId: string, method: string, params: unknown) => Promise<unknown>
   census: (environmentId: string) => Promise<OCCdTerminalCensus>
 }
 
 // Only what removal reads from each live terminal.
-const TerminalHandlesSchema = z.object({
-  terminals: z.array(z.object({ handle: z.string().min(1), worktreeId: z.string() }))
-}) satisfies z.ZodType<{
-  terminals: Pick<RuntimeTerminalListResult['terminals'][number], 'handle' | 'worktreeId'>[]
-}>
+const TerminalHandlesSchema = lazyZodSchema(
+  () =>
+    z.object({
+      terminals: z.array(z.object({ handle: z.string().min(1), worktreeId: z.string() }))
+    }) satisfies z.ZodType<{
+      terminals: Pick<RuntimeTerminalListResult['terminals'][number], 'handle' | 'worktreeId'>[]
+    }>
+)
 
-const RuntimeIdSchema = z.object({ runtimeId: z.string().min(1) })
+const RuntimeIdSchema = lazyZodSchema(() => z.object({ runtimeId: z.string().min(1) }))
 
 /** Closing terminals, counting what is left and naming the serving occd, all through its RPC. */
 export function wslHostRuntimeStopSteps(
@@ -145,7 +149,7 @@ export function wslHostRuntimeStopSteps(
       readWslHostPeerDesktops((method, params) => access.call(environmentId, method, params)),
     endTerminals: async () => {
       const list = TerminalHandlesSchema.parse(
-        await access.call(environmentId, 'terminal.list', { limit: 1000 })
+        await access.call(environmentId, 'terminal.list', { limit: 1000, includePreview: false })
       )
       const leftovers: WslHostTerminalLeftover[] = []
       // Close by handle so deleted-project terminals remain addressable; one refusal must not skip other terminals/server stop.

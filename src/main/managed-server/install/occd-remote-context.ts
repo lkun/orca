@@ -1,5 +1,5 @@
-import type { NodeRuntimeTarget } from '../../../shared/node-runtime-pin'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { OCCdActivationRecord } from '../activation/occd-activation-record'
 import { readOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import { resolveOCCdRuntimeTarget } from '../lifecycle/occd-runtime-target'
@@ -10,7 +10,7 @@ import {
   isWslOCCdHostTarget,
   type OCCdHostTarget,
   type OCCdHostTransport
-} from '../../ssh/occd-host-transport'
+} from './occd-host-transport'
 import {
   decideOCCdMachineHome,
   occdMachineDataRoot,
@@ -24,7 +24,7 @@ import {
   readOCCdMachineClaimAnswer
 } from '../host-state/occd-machine-claim-command'
 import { execOCCdRemote, type OCCdRemoteExecTarget } from './occd-remote-runtime-control'
-import { readRemoteHomeCommand } from '../../ssh/ssh-remote-commands'
+import { readRemoteHomeCommand } from '../../ssh/remote-exec/ssh-remote-commands'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import {
   isWindowsRemoteHost,
@@ -32,10 +32,10 @@ import {
   normalizeRemoteHome,
   validateRemoteHome,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
-import { detectRemoteHostPlatform } from '../../ssh/ssh-remote-platform-detection'
-import { OCCdHostUnsupportedError } from '../../occd/occd-host-unavailable'
-import { rememberSshHostPlatform } from '../../ssh/ssh-host-platform-memo'
+} from '../../ssh/remote-host/ssh-remote-platform'
+import { detectRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform-detection'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
+import { rememberSshHostPlatform } from '../../ssh/remote-host/ssh-host-platform-memo'
 
 /** Default SSH generic retains compatibility with lifecycle consumers requiring SSH-only fields. */
 export type OCCdRemoteContext<Target extends OCCdHostTarget = SshTarget> = {

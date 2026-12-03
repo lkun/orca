@@ -1,10 +1,12 @@
 const { createHash } = require('node:crypto')
 const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { OCCD_TEMPLATE_MANIFEST_FILENAME } = require('../../../../src/shared/occd-artifacts.ts')
+const {
+  OCCD_TEMPLATE_MANIFEST_FILENAME
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts')
 const {
   occdAgentBrowserNativeName
-} = require('../../../../src/shared/occd-agent-browser-name.ts')
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-agent-browser-name.ts')
 const { verifyPackagedOCCdTemplate } = require('./verify-packaged-occd-template.cjs')
 
 function sha256(path) {

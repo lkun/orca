@@ -1,4 +1,4 @@
-import { isWslHostOCCdProcess } from '../../../ipc/wsl-guest-windows-drive-path'
+import { isWslHostOCCdProcess } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { resolveGuestNativeAgentCommand } from '../../../codex-cli/command'
 import {
   isWindowsOnlyAgentCommand,
@@ -10,7 +10,7 @@ import {
   getTuiAgentLaunchCommand,
   TUI_AGENT_CONFIG
 } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import { getOCCCliCommandNameForPlatform } from '../../../../shared/occ-cli-command-name'
+import { getOCCCliCommandNameForPlatform } from '../../../../shared/cli/occ-cli-command-name'
 import { hasExplicitTuiLaunchCommand } from '../../../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import {
   quoteStartupArg,

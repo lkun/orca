@@ -1,5 +1,5 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../shared/constants'
+import { getDefaultSettings } from '../../../../../shared/occ-profiles/constants'
 import { TerminalInteractionSection } from './TerminalInteractionSection'
 
 const settings = getDefaultSettings('/home/fixture')

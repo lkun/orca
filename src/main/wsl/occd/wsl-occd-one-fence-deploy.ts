@@ -6,8 +6,11 @@
  */
 import type { OCCdActivationRecord } from '../../managed-server/activation/occd-activation-record'
 import { wakeExpectedOCCdUnderOneFence } from '../../managed-server/lifecycle/occd-managed-wake'
-import type { OCCdDeployOptions, OCCdDeployResult } from '../../ssh/occd-remote-deploy'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
+import type {
+  OCCdDeployOptions,
+  OCCdDeployResult
+} from '../../managed-server/install/occd-remote-deploy'
+import type { OCCdSlotOptions } from '../../managed-server/activation/occd-recovery-slot'
 
 type DeployExtra = Pick<OCCdDeployOptions, 'preRead' | 'sameVersionFencedByCaller'>
 

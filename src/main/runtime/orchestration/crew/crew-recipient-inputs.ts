@@ -5,7 +5,7 @@ import {
   type CrewRecipientRun,
   type DispatchInput
 } from './crew-recipient-owner-queries'
-import type { OCCSessionId } from '../../../../shared/occ-session-address'
+import type { OCCSessionId } from '../../../../shared/agent-session/identity/occ-session-address'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { OrchestrationDb } from '../db/orchestration-db'
 import {
@@ -222,6 +222,7 @@ export function createCrewRecipientInputs(
         }
         return [...ids].sort()
       },
+      chatRecipient: key.terminalHandle === null && Boolean(key.occSessionId) && records !== null,
       fallback: () => {
         const reachable = key.occSessionId ? fallback(key.occSessionId) : Boolean(key.paneKey)
         if (reachable === undefined) {

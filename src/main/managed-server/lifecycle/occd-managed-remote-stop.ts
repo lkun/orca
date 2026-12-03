@@ -1,15 +1,19 @@
 // Readiness and instance-lock records must agree before the slot's own build requests a stop.
 import { randomUUID } from 'node:crypto'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { selectOCCdSlotRuntimeCommand } from '../install/occd-remote-runtime'
+import {
+  selectOCCdSlotEntryCommand,
+  selectOCCdSlotRuntimeCommand
+} from '../install/occd-remote-runtime'
+import { readWindowsOCCdSlotEntry } from '../install/occd-remote-launch-windows'
 import {
   parseOCCdReadinessWaitOutput,
   readOCCdReadinessNowCommand
 } from '../install/occd-remote-readiness-wait'
 import { execOCCdRemote } from '../install/occd-remote-runtime-control'
 import { readBoundedOCCdRemoteRecord } from '../install/occd-remote-record-file'
-import { occdSlotDir, type OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import { isWindowsRemoteHost, joinRemotePath } from '../../ssh/ssh-remote-platform'
+import { occdSlotDir, type OCCdSlotOptions } from '../activation/occd-recovery-slot'
+import { isWindowsRemoteHost, joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote-exec-command'
 import {
   occdWindowsNodeCommandLine,
@@ -17,7 +21,8 @@ import {
   readOCCdWindowsEncodedAnswer
 } from '../install/occd-remote-windows-node'
 import { OCCD_WINDOWS_RUNTIME_MARKER } from '../host-state/occd-windows-host-script'
-import { OCCD_LOCK_FILE_NAME, parseOCCdInstanceLockRecord } from '../../occd/occd-instance-lock'
+import { OCCD_LOCK_FILE_NAME } from '../../occd/instance-lock/occd-instance-lock'
+import { parseOCCdInstanceLockRecord } from '../../occd/instance-lock/occd-instance-lock-record'
 import {
   OCCD_CANCEL_MANAGED_STOP_FLAG,
   OCCD_COMPLETE_MANAGED_STOP_FLAG,
@@ -29,7 +34,7 @@ import {
   type OCCdManagedStopCompletion,
   type OCCdManagedStopContext,
   type OCCdManagedStopRequest
-} from '../../../shared/occd-stop-request'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 
 const LOCK_RECORD_MAX_BYTES = 64 * 1024
 
@@ -116,13 +121,13 @@ async function runSlotCommand(
   flag: string
 ): Promise<unknown> {
   const slotDir = occdSlotDir(options, request.version)
-  const entry = joinRemotePath(options.host, slotDir, 'occd.js')
   const output = isWindowsRemoteHost(options.host)
-    ? await runWindowsSlotCommand(options, slotDir, entry, request, flag)
+    ? await runWindowsSlotCommand(options, slotDir, request, flag)
     : await execOCCdRemote(
         options,
         `${selectOCCdSlotRuntimeCommand(options.host, slotDir, options.nodePath)} && ` +
-          `"$occd_runtime" ${quotePosixShell(entry)} ${flag} ${quotePosixShell(JSON.stringify(request))}`
+          `${selectOCCdSlotEntryCommand(options.host, slotDir)}; ` +
+          `"$occd_runtime" \${occd_entry:+"$occd_entry"} ${flag} ${quotePosixShell(JSON.stringify(request))}`
       )
   const line = output
     .trim()
@@ -145,20 +150,18 @@ async function runSlotCommand(
 async function runWindowsSlotCommand(
   options: OCCdSlotOptions,
   slotDir: string,
-  entry: string,
   request: OCCdManagedStopRequest,
   flag: string
 ): Promise<string> {
-  const runtime = readOCCdWindowsEncodedAnswer(
-    await execOCCdRemote(
-      options,
-      occdWindowsSlotOpCommand(options.host, slotDir, 'slot-runtime', [slotDir])
-    ),
-    OCCD_WINDOWS_RUNTIME_MARKER
+  const slotAnswer = await execOCCdRemote(
+    options,
+    occdWindowsSlotOpCommand(options.host, slotDir, 'slot-runtime', [slotDir])
   )
+  const runtime = readOCCdWindowsEncodedAnswer(slotAnswer, OCCD_WINDOWS_RUNTIME_MARKER)
   if (!runtime) {
     throw new Error('The Windows host did not name the runtime this occd slot needs.')
   }
+  const entry = readWindowsOCCdSlotEntry(slotAnswer, options.host, slotDir)
   const staged = joinRemotePath(options.host, slotDir, `.occd-stop-command-${randomUUID()}.json`)
   let removeStaged = true
   try {
@@ -169,7 +172,7 @@ async function runWindowsSlotCommand(
     return await execOCCdRemote(
       options,
       occdWindowsNodeCommandLine(runtime, [
-        entry,
+        ...(entry ? [entry] : []),
         flag,
         OCCD_MANAGED_STOP_REQUEST_FILE_FLAG,
         staged

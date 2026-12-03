@@ -1,10 +1,10 @@
-import type { Repo } from '../../repo-types'
+import type { Repo } from '../../repository/repo-types'
 import {
   getRepoExecutionHostId,
   parseExecutionHostId,
   type ParsedExecutionHost
-} from '../../execution-host'
-import { isWslUncPath } from '../../wsl-paths'
+} from '../../execution-host/execution-host'
+import { isWslUncPath } from '../../file-access/wsl-paths'
 
 /** SSH relays and OCC servers put plain `occ` on PATH; the Linux `occ-ide` rename is for local desktops and WSL. */
 export function launchHostIsRemote(

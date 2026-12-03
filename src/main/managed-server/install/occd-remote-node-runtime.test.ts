@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   copyFileSync,
   existsSync,
@@ -11,9 +12,13 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runProcessSync } from '@occ/process-host'
-import { NODE_RUNTIME_ASSETS, type ServerTarget } from '../../../shared/node-runtime-pin'
-import { OCCD_NODE_RUNTIME_MARKER_FILENAME } from '../../../shared/occd-artifacts'
 import {
+  NODE_RUNTIME_ASSETS,
+  type ServerTarget
+} from '../../../shared/node-runtime/node-runtime-pin'
+import { OCCD_NODE_RUNTIME_MARKER_FILENAME } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import {
+  ensureRemoteOCCdNodeRuntime,
   installNodeRuntimeFromHostArchiveCommand,
   nodeRuntimeStoreDir,
   probeRemoteNodeRuntimeCommand,
@@ -22,10 +27,12 @@ import {
 } from './occd-remote-node-runtime'
 import {
   REMOTE_NODE_RUNTIME_MISSING,
-  REMOTE_NODE_RUNTIME_READY
-} from '../../ssh/occd-remote-node-runtime-report'
+  REMOTE_NODE_RUNTIME_READY,
+  REMOTE_NODE_RUNTIME_SELFTEST_FAILED
+} from './occd-remote-node-runtime-report'
 import { occdNodeSlotRuntimeCommand } from './occd-remote-runtime'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { createLocalOCCdHostTransport } from './occd-local-host-transport'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 
 const directories: string[] = []
 afterEach(() => {
@@ -162,5 +169,68 @@ describe.skipIf(process.platform === 'win32')('remote pinned-Node runtime store'
       ])
     },
     60_000
+  )
+
+  it('refuses a staged executable that prints the expected version and exits unsuccessfully', () => {
+    const host = getRemoteHostPlatform('linux-x64')
+    const directory = mkdtempSync(join(tmpdir(), 'occd-runtime-exit-'))
+    directories.push(directory)
+    const stageDir = join(directory, 'stage')
+    const runtimeDir = join(directory, 'runtime')
+    const bundledExecutablePath = join(directory, 'bundled-node')
+    const contents = '#!/bin/sh\nprintf "v24.0.0\\n"\nexit 17\n'
+    mkdirSync(stageDir)
+    writeFileSync(bundledExecutablePath, contents, { mode: 0o755 })
+    const output = sh(
+      promoteRemoteNodeRuntimeCommand(host, {
+        stageDir,
+        runtimeDir,
+        bundledExecutablePath,
+        archive: '',
+        target: 'linux-x64-glibc',
+        token: 'tok',
+        expectedExecutableSha256: createHash('sha256').update(contents).digest('hex'),
+        expectedNodeVersion: '24.0.0'
+      })
+    )
+    expect(output).toContain(REMOTE_NODE_RUNTIME_SELFTEST_FAILED)
+    expect(existsSync(runtimeDir)).toBe(false)
+  })
+  it.skipIf(process.platform !== 'linux')(
+    'promotes a bundled Node runtime and checks its digest and version on reuse',
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'occ-bundled-node-'))
+      directories.push(root)
+      const executable = join(root, 'bundled-node')
+      const body = '#!/bin/sh\necho v24.99.1\n'
+      writeFileSync(executable, body, { mode: 0o755 })
+      const options = {
+        conn: createLocalOCCdHostTransport(),
+        host: getRemoteHostPlatform('linux-x64'),
+        slotDir: join(root, 'occd-0.1.0+111111111111'),
+        target: 'linux-x64-glibc',
+        archivePath: () => Promise.reject(new Error('unexpected archive acquisition')),
+        bundledNodeExecutablePath: executable,
+        expectedNodeSha256: createHash('sha256').update(body).digest('hex'),
+        expectedNodeVersion: '24.99.1'
+      } as const
+      await expect(ensureRemoteOCCdNodeRuntime(options)).resolves.toMatchObject({
+        transfer: 'uploaded'
+      })
+      await expect(ensureRemoteOCCdNodeRuntime(options)).resolves.toMatchObject({
+        transfer: 'cached'
+      })
+      await expect(
+        ensureRemoteOCCdNodeRuntime({ ...options, expectedNodeVersion: '24.99.2' })
+      ).rejects.toThrow()
+      await expect(
+        ensureRemoteOCCdNodeRuntime({ ...options, expectedNodeSha256: 'f'.repeat(64) })
+      ).rejects.toThrow('OCC_NODE_RUNTIME_HASH_MISMATCH')
+      expect(
+        existsSync(
+          remoteNodeRuntimeDir(options.host, options.slotDir, options.target, 'f'.repeat(64))
+        )
+      ).toBe(false)
+    }
   )
 })

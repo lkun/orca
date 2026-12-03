@@ -1,4 +1,4 @@
-import type { PersistedState } from '../../../shared/persisted-state-types'
+import type { PersistedState } from '../../../shared/occ-profiles/persisted-state-types'
 import {
   isTerminalLeafId,
   makePaneKey,

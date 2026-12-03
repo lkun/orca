@@ -1,10 +1,10 @@
-import { getManagedOCCdFenceEnvironmentId } from '../../../shared/managed-occd-ssh-owner'
+import { getManagedOCCdFenceEnvironmentId } from '../../../shared/remote-runtime/ssh/managed-occd-ssh-owner'
 import {
   getRuntimeSshAccess,
   type KnownRuntimeEnvironment,
   type RuntimeSshTunnelLink
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { PortForwardEntry, SshTarget } from '../../../shared/ssh-types'
+import type { PortForwardEntry, SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 import { adoptSshConnection } from '../../ssh/connection/ssh-connection-attribution'
 import type { SshConnectionManager } from '../../ssh/connection/ssh-connection-manager'

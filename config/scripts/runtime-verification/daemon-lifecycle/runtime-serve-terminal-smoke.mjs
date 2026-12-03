@@ -10,7 +10,7 @@ import process from 'node:process'
 import {
   OCCD_CLI_ENTRY_FILENAME,
   OCCD_SERVER_ENTRY_FILENAME
-} from '../../../../src/shared/occd-artifacts.ts'
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 import { packagedNodeRuntimePath } from '../../occd-distribution/prebuilds/build-occd-node.mjs'
 import { currentTarget } from '../../occd-distribution/prebuilds/server-build-target.mjs'
 

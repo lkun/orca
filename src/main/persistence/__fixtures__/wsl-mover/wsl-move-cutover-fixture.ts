@@ -1,11 +1,12 @@
 import { OCCD_MIGRATION_MANIFEST_VERSION } from '../../../../shared/occd-migration/occd-migration-manifest-validation'
 import type { OCCdMigrationDormantStatePayload } from '../../../../shared/occd-migration/occd-migration-manifest'
 import {
+  wslMoveCutoverVersionFor,
   wslMoveJournalKey,
   type WslMoveCutover,
   type WslMoveCutoverPhase
 } from '../../../../shared/wsl-move/wsl-move-cutover'
-import { computeOCCdMigrationManifestSha256 } from '../../../occd/occd-migration-manifest-digest'
+import { computeOCCdMigrationManifestSha256 } from '../../../occd/migration/occd-migration-manifest-digest'
 
 export function wslMoveCutoverFixture(
   migrationId = 'move-1',
@@ -58,7 +59,7 @@ export function wslMoveCutoverFixture(
   }
   const manifest = { ...unsigned, manifestSha256: computeOCCdMigrationManifestSha256(unsigned) }
   return {
-    version: 1,
+    version: wslMoveCutoverVersionFor(extra.mappedDrives),
     migrationId,
     phase,
     startedAt: '2026-10-13T00:00:00.000Z',

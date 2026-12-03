@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { runProcessSync } from '@occ/process-host'
-import { OCCD_WINDOWS_CLI_LAUNCHER_FILENAME } from '../../../../src/shared/occd-artifacts.ts'
+import { OCCD_WINDOWS_CLI_LAUNCHER_FILENAME } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 
 const { PE_MACHINE, describePeMachine, readPeMachine } = createRequire(import.meta.url)(
   '../../native-build/windows/windows-pe-machine.cjs'

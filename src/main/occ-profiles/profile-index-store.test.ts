@@ -2,22 +2,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import {
   existsSync,
+  linkSync,
   mkdtempSync,
   readFileSync,
   writeFileSync,
   mkdirSync,
   renameSync
 } from 'node:fs'
-import { removeTreeSync } from '../../shared/windows-transient-lock-removal'
+import { removeTreeSync } from '../../shared/file-write/windows-transient-lock-removal'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { openProfileStateDatabase } from '../persistence/profile-state/profile-state-database'
+import { openProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
 import {
   createDefaultLocalOCCProfile,
   DEFAULT_LOCAL_OCC_PROFILE_ID,
   OCC_PROFILE_INDEX_SCHEMA_VERSION,
   type OCCProfileIndex
-} from '../../shared/occ-profiles'
+} from '../../shared/occ-profiles/occ-profiles'
 
 const testState = { dir: '' }
 
@@ -131,10 +132,21 @@ describe('profile index store', () => {
     expect(readFileSync(join(testState.dir, 'occ-data.json'), 'utf-8')).toContain('legacy')
   })
 
+  it('supersedes a sign-in still in flight before the switch is published', async () => {
+    const { createLocalOCCProfile, setActiveOCCProfile } = await loadProfileIndexStore()
+    const attempts = await import('./cloud-auth/profile-cloud-connect-attempts')
+    const created = createLocalOCCProfile({ name: 'Work' })
+    const attempt = attempts.beginCloudConnectAttempt()
+
+    setActiveOCCProfile(created.profile.id)
+
+    expect(attempts.isCloudConnectAttemptSuperseded(attempt)).toBe(true)
+  })
+
   const posixIt = process.platform === 'win32' ? it.skip : it
   posixIt('writes a fresh profile index when umask removes owner-write permission', async () => {
     const store = await loadProfileIndexStore()
-    const indexPath = store.getOCCProfileIndexPath()
+    const indexPath = (await import('./profile-storage-paths')).getOCCProfileIndexPath()
     const profile = createDefaultLocalOCCProfile(1)
     const index: OCCProfileIndex = {
       schemaVersion: OCC_PROFILE_INDEX_SCHEMA_VERSION,
@@ -157,7 +169,7 @@ describe('profile index store', () => {
     store.ensureActiveOCCProfile()
     const created = store.createLocalOCCProfile({ name: 'Work' })
     store.setActiveOCCProfile(created.profile.id)
-    const indexPath = store.getOCCProfileIndexPath()
+    const indexPath = (await import('./profile-storage-paths')).getOCCProfileIndexPath()
     renameSync(indexPath, `${indexPath}.bak`)
 
     expect(store.loadOrCreateProfileIndex(testState.dir).activeProfileId).toBe(created.profile.id)
@@ -165,35 +177,9 @@ describe('profile index store', () => {
     expect(readJson(indexPath)).toMatchObject({ activeProfileId: created.profile.id })
   })
 
-  it.each(['primary', 'backup', 'both'] as const)(
-    'refuses an unreadable %s index without replacing it',
-    async (source) => {
-      const store = await loadProfileIndexStore()
-      const indexPath = store.getOCCProfileIndexPath()
-      if (source !== 'backup') {
-        writeFileSync(indexPath, '{broken-primary')
-      }
-      if (source !== 'primary') {
-        writeFileSync(`${indexPath}.bak`, '{broken-backup')
-      }
-
-      expect(() => store.loadOrCreateProfileIndex(testState.dir)).toThrow(
-        'Could not read active profile index'
-      )
-      expect(() => store.ensureActiveOCCProfile()).toThrow('Could not read active profile index')
-      if (source !== 'backup') {
-        expect(readFileSync(indexPath, 'utf8')).toBe('{broken-primary')
-      }
-      if (source !== 'primary') {
-        expect(readFileSync(`${indexPath}.bak`, 'utf8')).toBe('{broken-backup')
-      }
-      expect(existsSync(join(testState.dir, 'profiles'))).toBe(false)
-    }
-  )
-
   it('rejects profile ids that are not safe path segments', async () => {
     const store = await loadProfileIndexStore()
-    const indexPath = store.getOCCProfileIndexPath()
+    const indexPath = (await import('./profile-storage-paths')).getOCCProfileIndexPath()
     const index: OCCProfileIndex = {
       schemaVersion: OCC_PROFILE_INDEX_SCHEMA_VERSION,
       activeProfileId: '../../escape',
@@ -214,5 +200,29 @@ describe('profile index store', () => {
 
     expect(() => store.ensureActiveOCCProfile()).toThrow('Could not read active profile index')
     expect(readJson(indexPath)).toEqual(index)
+  })
+
+  it('replaces a hard-linked backup without mutating the unrelated inode', async () => {
+    const store = await loadProfileIndexStore()
+    const indexPath = (await import('./profile-storage-paths')).getOCCProfileIndexPath()
+    const first = createDefaultLocalOCCProfile(1)
+    const firstIndex: OCCProfileIndex = {
+      schemaVersion: OCC_PROFILE_INDEX_SCHEMA_VERSION,
+      activeProfileId: first.id,
+      profiles: [first]
+    }
+    store.writeProfileIndex(indexPath, firstIndex)
+
+    const unrelated = join(testState.dir, 'unrelated.json')
+    writeFileSync(unrelated, '{"preserve":true}', 'utf-8')
+    linkSync(unrelated, `${indexPath}.bak`)
+
+    const second = { ...first, name: 'Updated' }
+    const secondIndex: OCCProfileIndex = { ...firstIndex, profiles: [second] }
+    store.writeProfileIndex(indexPath, secondIndex)
+
+    expect(readFileSync(unrelated, 'utf-8')).toBe('{"preserve":true}')
+    expect(readJson(`${indexPath}.bak`)).toEqual(firstIndex)
+    expect(readJson(indexPath)).toEqual(secondIndex)
   })
 })

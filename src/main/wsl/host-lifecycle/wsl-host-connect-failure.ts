@@ -1,6 +1,6 @@
-import { errorMessage } from '../../../shared/error-message'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { RemoteRuntimeClientError } from '../../../shared/remote-runtime/remote-runtime-client-error'
-import { OCCdHostUnsupportedError } from '../../occd/occd-host-unavailable'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
 import {
   WslDistroNotRunningError,
   WslOCCdLaunchDeferredError

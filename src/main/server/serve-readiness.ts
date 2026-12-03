@@ -1,5 +1,7 @@
-import type { PairingOfferUnavailableReason } from '../runtime/rpc/server/runtime-rpc-pairing-types'
-import type { OCCdHealth } from '../occd/occd-health'
+import type {
+  OCCdHealth,
+  PairingOfferUnavailableReason
+} from '../../shared/remote-runtime/occd-distribution/occd-health-types'
 import { describePtyProcessCeiling } from '../../shared/terminal/pty/native-process/pty-process-ceiling-state'
 
 export type ServePairingUnavailableReason = PairingOfferUnavailableReason | 'disabled_by_operator'

@@ -1,4 +1,4 @@
-import type { SetupRunPolicy } from '../../occ-yaml-hook-types'
+import type { SetupRunPolicy } from '../../workspace-setup/occ-yaml-hook-types'
 import type { SetupDecision } from '../../worktree/create-types'
 
 export function getAutomationSetupDefaultDecision(

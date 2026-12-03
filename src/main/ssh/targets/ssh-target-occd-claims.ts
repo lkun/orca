@@ -3,12 +3,12 @@ import type { Store } from '../../persistence/loading-store/store'
 import {
   getManagedOCCdFenceEnvironmentId,
   isEphemeralRuntimeSshOwner
-} from '../../../shared/managed-occd-ssh-owner'
+} from '../../../shared/remote-runtime/ssh/managed-occd-ssh-owner'
 import type {
   OCCdMigrationBlocker,
   OCCdMigrationPreflight
 } from '../../../shared/occd-migration/occd-migration-preflight'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import {
   collectDependentStateBlockers,
   dependentStateMessage,

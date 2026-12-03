@@ -3,8 +3,8 @@ import type {
   OCCdManagedCancelStopResult,
   OCCdManagedForgetResult,
   OCCdManagedStopResult
-} from '../../../shared/occd-managed-runtime'
-import type { OCCdDaemonRetirementVerdict } from '../../../shared/occd-stop-request'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import type { OCCdDaemonRetirementVerdict } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 import { removeManagedOCCdEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-managed-occd-store'
 import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { findManagedSshTwin } from '../../../shared/remote-runtime/host-catalog/runtime-environment-host-key-match'
@@ -24,10 +24,10 @@ import {
 } from './occd-managed-runtime-context'
 import { closeOCCdManagedTunnel, ensureOCCdManagedTunnel } from './occd-managed-tunnel'
 import { clearManagedOCCdUpdateDeferral } from './occd-managed-update-deferrals'
-import { removeOCCdMigrationJournalsForDestination } from '../../ssh/occd-migration-cutover-journal'
+import { removeOCCdMigrationJournalsForDestination } from '../../persistence/migrating-occd-catalog/cutover-journals/occd-migration-cutover-journal'
 import { decommissionRemoteOCCd } from '../install/occd-remote-decommission'
-import { withManagedOCCdLifecycle } from '../../ssh/occd-runtime-maintenance'
-import { collectManagedTerminalCensus } from '../../ssh/occd-terminal-census-client'
+import { withManagedOCCdLifecycle } from './occd-managed-lifecycle'
+import { collectManagedTerminalCensus } from './occd-terminal-census-client'
 import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
 
 type ManagedOCCdStopPolicy = {
@@ -44,18 +44,18 @@ function refuse(verdict: Refusal['verdict'], code: string, reason: string): Refu
   return { outcome: 'refused', verdict, code, reason }
 }
 
-export function stopManagedOCCdEnvironment(
+export async function stopManagedOCCdEnvironment(
   userDataPath: string,
   args: { selector: string; signal?: AbortSignal },
   policy: ManagedOCCdStopPolicy
 ): Promise<OCCdManagedStopResult> {
-  return withManagedOCCdLifecycle(userDataPath, args.selector, async (managed) => {
+  return await withManagedOCCdLifecycle(userDataPath, args.selector, async (managed) => {
     const { environment, deployment } = managed
     if (policy.isActiveEnvironment(environment.id)) {
       return refuse(
         'live',
         'occd_stop_active_environment',
-        'This server is the default host for new projects. Choose another one under New projects open on before stopping it.'
+        'This server is the default host for new projects. Make another host the default in Remote OCC servers settings before stopping it.'
       )
     }
     const stopped = await stopRemote(userDataPath, environment, deployment, args.signal)
@@ -75,31 +75,29 @@ export function stopManagedOCCdEnvironment(
 }
 
 /** Forget local state without assuming host exit; later connects may relink a still-running server. */
-export function forgetManagedOCCdEnvironment(
+export async function forgetManagedOCCdEnvironment(
   userDataPath: string,
   args: { selector: string },
   policy: ManagedOCCdStopPolicy
 ): Promise<OCCdManagedForgetResult> {
-  return withManagedOCCdLifecycle(userDataPath, args.selector, (managed) =>
+  return await withManagedOCCdLifecycle(userDataPath, args.selector, (managed) =>
     forgetLinkedEnvironment(userDataPath, managed, policy)
   )
 }
 
 /** Forget one of two saved entries for one managed server; the other keeps managing it, so the host is not contacted. */
-export function forgetRedundantManagedOCCdEnvironment(
+export async function forgetRedundantManagedOCCdEnvironment(
   userDataPath: string,
   args: { selector: string },
   policy: ManagedOCCdStopPolicy
 ): Promise<OCCdManagedForgetResult> {
-  return withManagedOCCdLifecycle(userDataPath, args.selector, (managed) => {
+  return await withManagedOCCdLifecycle(userDataPath, args.selector, async (managed) => {
     // Checked in the queue and unlinked in the same tick, so two Removes cannot each count the other as the twin.
-    if (!findManagedSshTwin(listEnvironments(userDataPath), managed.environment)) {
-      return Promise.resolve(
-        refuse(
-          'live',
-          'occd_forget_no_managed_twin',
-          'No other saved entry manages this server anymore, so removing this one would leave it unmanaged. Stop it instead.'
-        )
+    if (!findManagedSshTwin(await listEnvironments(userDataPath), managed.environment)) {
+      return refuse(
+        'live',
+        'occd_forget_no_managed_twin',
+        'No other saved entry manages this server anymore, so removing this one would leave it unmanaged. Stop it instead.'
       )
     }
     return forgetLinkedEnvironment(userDataPath, managed, policy)
@@ -118,7 +116,7 @@ async function forgetLinkedEnvironment(
     return refuse(
       'live',
       'occd_forget_active_environment',
-      'This server is the default host for new projects. Choose another one under New projects open on before forgetting it.'
+      'This server is the default host for new projects. Make another host the default in Remote OCC servers settings before forgetting it.'
     )
   }
   await unlinkEnvironmentLocally(userDataPath, environment, deployment, policy)
@@ -194,7 +192,7 @@ async function unlinkEnvironmentLocally(
   policy: ManagedOCCdStopPolicy
 ): Promise<void> {
   // Remove registration before releasing claims so crashes leave a resumable hidden target.
-  removeManagedOCCdEnvironment(userDataPath, environment.id)
+  await removeManagedOCCdEnvironment(userDataPath, environment.id)
   await policy.retireLocalState(environment.id)
   await closeOCCdManagedTunnel(environment.id)
   const { claims } = requireManagedOCCdInfrastructure()
@@ -207,11 +205,11 @@ async function unlinkEnvironmentLocally(
   await policy.releaseHostTransport(deployment.sshTargetId)
 }
 
-export function cancelManagedOCCdStop(
+export async function cancelManagedOCCdStop(
   userDataPath: string,
   args: { selector: string; signal?: AbortSignal }
 ): Promise<OCCdManagedCancelStopResult> {
-  return withManagedOCCdLifecycle(userDataPath, args.selector, async (managed) => {
+  return await withManagedOCCdLifecycle(userDataPath, args.selector, async (managed) => {
     const { environment, deployment } = managed
     const context = await resolveLinkedOCCdContext(environment, deployment, args.signal)
     const slot = managedOCCdSlot(context, deployment.remotePort, args.signal)

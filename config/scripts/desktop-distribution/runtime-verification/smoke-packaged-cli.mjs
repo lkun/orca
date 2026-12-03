@@ -49,32 +49,30 @@ try {
       timeout: 30_000
     })
 
-  await run(['--help'])
-  const list = JSON.parse((await run(['skills', 'list', '--json'])).stdout)
+  const [
+    ,
+    listResult,
+    occCliResult,
+    occComputerUseResult,
+    computerUseResult,
+    installResult,
+    updateResult
+  ] = await Promise.all([
+    run(['--help']),
+    run(['skills', 'list', '--json']),
+    run(['skills', 'get', 'occ-cli']),
+    run(['skills', 'get', 'occ-computer-use']),
+    run(['skills', 'get', 'computer-use']),
+    run(['skills', 'install', '--skill', 'occ-cli', '--agent', 'codex', '--dry-run', '--json']),
+    run(['skills', 'update', '--skill', 'occ-cli', '--dry-run', '--json'])
+  ])
+  const list = JSON.parse(listResult.stdout)
   assert(list.topics.some((topic) => topic.name === 'occ-cli'))
-  assert.match((await run(['skills', 'get', 'occ-cli'])).stdout, /name: occ-cli/)
-  assert.match(
-    (await run(['skills', 'get', 'occ-computer-use'])).stdout,
-    /name: occ-computer-use/
-  )
-  assert.match((await run(['skills', 'get', 'computer-use'])).stdout, /name: occ-computer-use/)
-  const install = JSON.parse(
-    (
-      await run([
-        'skills',
-        'install',
-        '--skill',
-        'occ-cli',
-        '--agent',
-        'codex',
-        '--dry-run',
-        '--json'
-      ])
-    ).stdout
-  )
-  const update = JSON.parse(
-    (await run(['skills', 'update', '--skill', 'occ-cli', '--dry-run', '--json'])).stdout
-  )
+  assert.match(occCliResult.stdout, /name: occ-cli/)
+  assert.match(occComputerUseResult.stdout, /name: occ-computer-use/)
+  assert.match(computerUseResult.stdout, /name: occ-computer-use/)
+  const install = JSON.parse(installResult.stdout)
+  const update = JSON.parse(updateResult.stdout)
   assert.equal(install.executed, false)
   assert.equal(update.executed, false)
   console.log(`[packaged-cli-smoke] help and skills commands passed via ${cliPath}`)

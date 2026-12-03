@@ -49,15 +49,23 @@ import {
   OCCD_NODE_RUNTIME_MARKER_FILENAME,
   OCCD_PARCEL_WATCHER_ENTRY,
   OCCD_PARCEL_WATCHER_NATIVE,
+  OCCD_PROVIDER_EXEC_FILENAME,
+  OCCD_PROVIDER_EXEC_SLOT_FILE,
   OCCD_SERVER_TARGET_FILENAME,
   OCCD_VERSION_FILENAME,
   occdNodePtySlotFiles,
   occdRipgrepArtifact
-} from '../../../../src/shared/occd-artifacts.ts'
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 import { computeOCCdFullVersion } from './occd-artifact-version.mjs'
-import { NODE_RUNTIME_ASSETS, NODE_RUNTIME_PIN } from '../../../../src/shared/node-runtime-pin.ts'
+import {
+  NODE_RUNTIME_ASSETS,
+  NODE_RUNTIME_PIN
+} from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
 import { findSlotProblems, readManifest } from '../prebuilds/occd-prebuild-slot-contents.mjs'
-import { occdAgentBrowserNativeName } from '../../../../src/shared/occd-agent-browser-name.ts'
+import {
+  agentBrowserDependencyBinaryPath,
+  occdAgentBrowserNativeName
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-agent-browser-name.ts'
 import { runProcessSync } from '@occ/process-host'
 import { describeProcessFailure } from '../../tool-invocation/process-failure-message.mjs'
 import { resolveBuildSourceCommit } from '../../build-identity/build-source-commit.mjs'
@@ -91,12 +99,16 @@ const PREBUILDS_DIR = process.env.OCCD_PREBUILDS_DIR
 if (!PREBUILDS_DIR) {
   throw new Error('OCCD_PREBUILDS_DIR is required; run `pnpm build:occd`')
 }
+const AGENT_BROWSER_LIBC = BUILD_TARGET.endsWith('-musl') ? 'musl' : 'glibc'
 const AGENT_BROWSER_NAME = occdAgentBrowserNativeName(
   targetPlatform,
   targetArch,
-  BUILD_TARGET.endsWith('-musl') ? 'musl' : 'glibc'
+  AGENT_BROWSER_LIBC
 )
-const AGENT_BROWSER_SOURCE = join(ROOT, 'node_modules', 'agent-browser', 'bin', AGENT_BROWSER_NAME)
+const AGENT_BROWSER_SOURCE = join(
+  ROOT,
+  ...agentBrowserDependencyBinaryPath(targetPlatform, targetArch, AGENT_BROWSER_LIBC)
+)
 const AGENT_BROWSER_OUTPUT = join(OUT_DIR, AGENT_BROWSER_NAME)
 const WATCHER_MODULE_DIR = join(OUT_DIR, 'node_modules', '@parcel', 'watcher')
 
@@ -129,17 +141,19 @@ async function stageParcelWatcher(target) {
   copyFileSync(nativeSource, join(OUT_DIR, OCCD_PARCEL_WATCHER_NATIVE))
 }
 
-/** node-pty's JS plus only this target's prebuild slot, laid out the way node-pty's loader looks. */
-function stageNodePty(target) {
+/** node-pty's JS plus only this target's prebuild slot: its addons where node-pty's loader looks,
+ * and on POSIX the provider exec helper. */
+function stagePrebuildSlot(target) {
   const problems = findSlotProblems(readManifest(PREBUILDS_DIR), PREBUILDS_DIR, [target])
   if (problems.length > 0) {
     throw new Error(`[build-occd] node-pty prebuild for ${target}: ${problems.join('; ')}`)
   }
   const slotFiles = Object.keys(readManifest(PREBUILDS_DIR).slots[target].files).sort()
   const expected = occdNodePtySlotFiles(target).sort()
-  if (slotFiles.join('\0') !== expected.join('\0')) {
+  const providerExec = targetIsWindows ? [] : [OCCD_PROVIDER_EXEC_SLOT_FILE]
+  if (slotFiles.join('\0') !== [...expected, ...providerExec].sort().join('\0')) {
     throw new Error(
-      `[build-occd] ${target} prebuild ships ${slotFiles.join(', ')}; occd-artifacts.ts expects ${expected.join(', ')}`
+      `[build-occd] ${target} prebuild ships ${slotFiles.join(', ')}; occd-artifacts.ts expects ${[...expected, ...providerExec].join(', ')}`
     )
   }
   const sourceDir = dirname(createRequire(import.meta.url).resolve('node-pty/package.json'))
@@ -156,6 +170,13 @@ function stageNodePty(target) {
       chmodSync(destination, 0o755)
     }
   }
+  // Beside the server entry: the server execs every POSIX provider CLI through it.
+  for (const file of providerExec) {
+    const destination = join(OUT_DIR, ...OCCD_PROVIDER_EXEC_FILENAME.split('/'))
+    mkdirSync(dirname(destination), { recursive: true })
+    copyFileSync(join(PREBUILDS_DIR, target, ...file.split('/')), destination)
+    chmodSync(destination, 0o755)
+  }
 }
 
 rmSync(OUT_DIR, { recursive: true, force: true })
@@ -169,7 +190,7 @@ writeFileSync(
   join(OUT_DIR, OCCD_NODE_RUNTIME_MARKER_FILENAME),
   `${runtimeAsset.executableSha256}\n`
 )
-stageNodePty(BUILD_TARGET)
+stagePrebuildSlot(BUILD_TARGET)
 await stageParcelWatcher(BUILD_TARGET)
 stageOCCdWindowsProcessTree(ROOT, OUT_DIR, BUILD_TARGET)
 stageOCCdWindowsCliLauncher(ROOT, OUT_DIR, BUILD_TARGET)

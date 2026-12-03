@@ -19,9 +19,9 @@ import {
   type OCCdFence
 } from './occd-activation-fence-scope'
 import { occdRemoteBaseDir, occdWindowsHomeOpCommand } from '../install/occd-remote-windows-node'
-import { forgetHeldOCCdFence, rememberHeldOCCdFence } from '../../ssh/occd-held-fence-tokens'
-import { exitedOwnLockProof } from '../../ssh/occd-exited-own-lock'
-import { isWindowsRemoteHost } from '../../ssh/ssh-remote-platform'
+import { forgetHeldOCCdFence, rememberHeldOCCdFence } from './occd-held-fence-tokens'
+import { exitedOwnLockProof } from './occd-exited-own-lock'
+import { isWindowsRemoteHost } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   occdActivationFenceLockDir,
   occdActivationTransactionPath,
@@ -189,7 +189,7 @@ async function orphanRetainedFence(
   try {
     await runWithOCCdFence(fence, () =>
       execOCCdRemote(
-        withoutAbortSignal(options),
+        activationCleanupTarget(options),
         orphanInstallLockCommand(options.host, fence.lockDir)
       )
     )
@@ -231,7 +231,7 @@ async function releaseActivationFence(
   const lockRoot = occdActivationTransactionRoot(options.host, options.remoteHome)
   const journal = occdActivationTransactionPath(options.host, options.remoteHome)
   // Cancellation must not prevent releasing a fence already proven unnecessary.
-  const target = withoutAbortSignal(options)
+  const target = activationCleanupTarget(options)
   const command = isWindowsRemoteHost(options.host)
     ? occdWindowsHomeOpCommand(options.host, options.remoteHome, 'fence-release', [
         fence.lockDir,
@@ -244,6 +244,10 @@ async function releaseActivationFence(
   if (answer.endsWith('SUPERSEDED')) {
     console.warn('[occd] A newer run had taken this activation fence over; it was left in place.')
   }
+}
+
+function activationCleanupTarget(options: OCCdActivationLockOptions): OCCdActivationLockOptions {
+  return { ...withoutAbortSignal(options), conn: options.conn.cleanupTransport ?? options.conn }
 }
 
 /** Rename then check ownership, restoring foreign entries so stalled release cannot delete a successor's state. */

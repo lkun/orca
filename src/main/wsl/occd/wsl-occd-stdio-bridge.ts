@@ -3,7 +3,7 @@ import {
   observeWslOCCdBridgeChannel,
   type WslOCCdBridgeChannelEvents
 } from './wsl-occd-bridge-activity'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 import {
   OCCD_STDIO_BRIDGE_DEPENDENCIES,
   startOCCdStdioBridge,
@@ -11,6 +11,9 @@ import {
 } from '../../managed-server/lifecycle/occd-stdio-bridge-provider'
 import type { StartedPortForward } from '../../ssh/port-forwarding/ssh-port-forward-provider'
 import { assertWslUncPathRunning } from '../filesystem/wsl-unc-access-gate'
+
+// One wsl.exe per socket and no SSH MaxSessions to share; this only bounds a leaky client's spawns.
+const WSL_OCCD_STDIO_BRIDGE_MAX_CHANNELS = 64
 
 export type WslOCCdStdioBridgeOptions = {
   environmentId: string
@@ -51,7 +54,8 @@ export function listenWslOCCdStdioBridge(
         const channel = await dependencies.openChannel(conn, bridge)
         return events ? observeWslOCCdBridgeChannel(channel, events) : channel
       }
-    }
+    },
+    WSL_OCCD_STDIO_BRIDGE_MAX_CHANNELS
   )
 }
 

@@ -1,4 +1,4 @@
-import type { OCCSessionId } from '../../../../shared/occ-session-address'
+import type { OCCSessionId } from '../../../../shared/agent-session/identity/occ-session-address'
 import type { OrchestrationCoordinatorKey } from '../addressing/orchestration-caller-identity'
 import {
   structuredWorkerIdentities,

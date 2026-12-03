@@ -1,9 +1,17 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import {
+  observedExistsSync as existsSync,
+  readObservedFileSync as readFileSync
+} from '../../../filesystem/file-content-observation'
 import { join } from 'node:path'
-import { writeFileAtomically } from '../../../codex-accounts/fs-utils'
-import type { HooksConfig } from '../../../agent-hooks/installer-utils'
-import { resolveHooksJsonWritePath } from '../../../agent-hooks/hook-config-write-path'
-import { isPlainObject, readHooksJsonWithRaw } from '../../../agent-hooks/hooks-json-read'
+import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
+import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
+import type { HooksConfig } from '../../../agent-hooks/installation/configuration/hook-config-schema'
+import { resolveHooksJsonWritePath } from '../../../agent-hooks/installation/configuration/hook-config-write-path'
+import {
+  isPlainObject,
+  readHooksJsonWithRaw
+} from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import '../../trust/toml/config-toml-trust'
 import {
@@ -36,15 +44,21 @@ export class HooksJsonChangedError extends Error {
   }
 }
 
-export function readRealHomeHooksFileProblem(): string | null {
+export function readRealHomeHooksFileProblem(): Pick<
+  AgentHookInstallStatus,
+  'detail' | 'failureKind'
+> | null {
   const hooksJsonPath = getRealHomeHooksJsonPath()
-  const { raw, config } = readHooksJsonWithRaw(hooksJsonPath)
-  if (raw === null) {
+  const { raw, config, failureKind } = readHooksJsonWithRaw(hooksJsonPath)
+  if (raw === null && !failureKind) {
     return null
   }
   return isAddableHooksFile(config)
     ? null
-    : `OCC cannot add its hook to ${hooksJsonPath}, so OCC shows no status for ~/.codex`
+    : {
+        detail: `OCC cannot add its hook to ${hooksJsonPath}, so OCC shows no status for ~/.codex`,
+        failureKind
+      }
 }
 
 // Reject shapes Codex skips so adding OCC hooks cannot clobber unsupported user data.

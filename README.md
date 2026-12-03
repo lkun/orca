@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://onOCC.dev"><img src="resources/build/icon.png" alt="OCC" width="64" valign="middle" /></a> OCC
+  <a href="https://occ.dev"><img src="resources/build/icon.png" alt="OCC" width="64" valign="middle" /></a> OCC
 </h1>
 
 <p align="center">
@@ -15,12 +15,13 @@
   <sub><a href="docs/readme/README.zh-CN.md">中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a> · <a href="docs/readme/README.pt.md">Português</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.ru.md">Русский</a></sub>
 </p>
 
+<h2 align="center">Bots inside your agent IDE.</h2>
+
 <p align="center">
-  <strong>The AI Orchestrator for 100x builders.</strong><br/>
-  Run Claude Code, Codex, and any other coding agent in parallel, each in its own worktree. Chat or terminal, on your laptop or in the cloud, with diffs, a browser, and a CLI in one app.
+  Open source. Bring your own everything: your Claude Code or Codex, your local or remote machines, your tools. Ask from Slack or your phone. When it needs you, it's one tab away.
 </p>
 
-<h3 align="center"><a href="https://onocc.dev/download"><ins>Download OCC</ins></a></h3>
+<h3 align="center"><a href="https://occ.dev/download"><ins>Download OCC</ins></a> &nbsp;·&nbsp; <a href="https://occ.dev/bots"><ins>Explore bots →</ins></a></h3>
 
 <p align="center">
   <img src="docs/assets/readme-hero.jpg" alt="OCC desktop app with a coordinator agent running worker agents in parallel workspaces, and the OCC mobile app in the corner" width="960" />
@@ -32,15 +33,15 @@
 <tr>
 <td width="50%" valign="middle">
 
-### Orchestrate Agents
+### OCC Bots
 
-Hand a big task to one agent. It splits the work, starts worker agents in their own workspaces, and brings their results back to you.
+Ask a bot in Slack, Linear, or GitHub to fix a bug, and come back to a tested pull request. It runs on your own Claude Code or Codex. Open its work in OCC to review it or step in.
 
-[Docs →](https://www.onocc.dev/docs/cli/orchestration)
+[Overview](https://occ.dev/bots) · [Security](https://occ.dev/docs/bots/security) · [Docs →](https://occ.dev/docs/bots)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/cli/orchestration"><picture><source srcset="docs/assets/readme-features/orchestration.webp" type="image/webp"><img src="docs/assets/readme-features/orchestration.poster.jpg" alt="A coordinator agent splitting a task between two worker agents and reporting their results" width="100%" /></picture></a>
+  <a href="https://occ.dev/bots"><picture><source srcset="docs/assets/readme-features/bots.webp" type="image/webp"><img src="docs/assets/readme-features/bots.poster.jpg" alt="A bot in OCC that fixed a checkout bug with two workers, linked the pull request, and is waiting on a question under Needs you" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -50,11 +51,25 @@ Hand a big task to one agent. It splits the work, starts worker agents in their 
 
 Run any agent in Chat UI or as the raw CLI, and move a conversation between the two without losing context.
 
-[Docs →](https://www.onocc.dev/docs/agents/native-chat)
+[Docs →](https://occ.dev/docs/agents/native-chat)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/agents/native-chat"><picture><source srcset="docs/assets/readme-features/chat-or-terminal.webp" type="image/webp"><img src="docs/assets/readme-features/chat-or-terminal.poster.jpg" alt="The same agent conversation in Chat UI and in the terminal, side by side" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/agents/native-chat"><picture><source srcset="docs/assets/readme-features/chat-or-terminal.webp" type="image/webp"><img src="docs/assets/readme-features/chat-or-terminal.poster.jpg" alt="The same agent conversation in Chat UI and in the terminal, side by side" width="100%" /></picture></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Orchestrate Agents
+
+Hand a big task to one agent. It splits the work, starts worker agents in their own workspaces, and brings their results back to you.
+
+[Docs →](https://occ.dev/docs/cli/orchestration)
+
+</td>
+<td width="50%">
+  <a href="https://occ.dev/docs/cli/orchestration"><picture><source srcset="docs/assets/readme-features/orchestration.webp" type="image/webp"><img src="docs/assets/readme-features/orchestration.poster.jpg" alt="A coordinator agent splitting a task between two worker agents and reporting their results" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -64,11 +79,11 @@ Run any agent in Chat UI or as the raw CLI, and move a conversation between the 
 
 Pair a Remote OCC Server, work on any SSH host, or give a worktree its own cloud VM. Your agents keep running when your laptop sleeps.
 
-[Docs →](https://www.onocc.dev/docs/ways-to-run)
+[Docs →](https://occ.dev/docs/ways-to-run)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/ways-to-run"><picture><source srcset="docs/assets/readme-features/remote.webp" type="image/webp"><img src="docs/assets/readme-features/remote.poster.jpg" alt="Choosing which machine a new worktree runs on, from this computer to an SSH host or a per-workspace environment" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/ways-to-run"><picture><source srcset="docs/assets/readme-features/remote.webp" type="image/webp"><img src="docs/assets/readme-features/remote.poster.jpg" alt="Choosing which machine a new worktree runs on, from this computer to an SSH host or a per-workspace environment" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -78,11 +93,11 @@ Pair a Remote OCC Server, work on any SSH host, or give a worktree its own cloud
 
 Pair OCC with the mobile app to get pinged when an agent needs you, reply in chat, and keep work moving on any of your machines when you are away from your desk.
 
-[iOS App Store](https://apps.apple.com/us/app/occ-ide/id6766130217) · [Android APK](https://www.onocc.dev/download/android) · [Docs →](https://www.onocc.dev/docs/mobile)
+[iOS App Store](https://apps.apple.com/us/app/occ-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.occ.app) · [Android APK](https://occ.dev/download/android) · [Docs →](https://occ.dev/docs/mobile)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/mobile"><picture><source srcset="docs/assets/readme-features/mobile-companion.webp" type="image/webp"><img src="docs/assets/readme-features/mobile-companion.poster.jpg" alt="The OCC mobile app getting a notification that Claude needs input, opening the session, and replying so the agent opens the PR" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/mobile"><picture><source srcset="docs/assets/readme-features/mobile-companion.webp" type="image/webp"><img src="docs/assets/readme-features/mobile-companion.poster.jpg" alt="The OCC mobile app getting a notification that Claude needs input, opening the session, and replying so the agent opens the PR" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -92,11 +107,11 @@ Pair OCC with the mobile app to get pinged when an agent needs you, reply in cha
 
 Review diffs, leave notes on exact changed lines, and send focused feedback back to an agent.
 
-[Docs →](https://www.onocc.dev/docs/review/annotate-ai-diff)
+[Docs →](https://occ.dev/docs/review/annotate-ai-diff)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/review/annotate-ai-diff"><picture><source srcset="docs/assets/readme-features/annotate-ai-diffs.webp" type="image/webp"><img src="docs/assets/readme-features/annotate-ai-diffs.poster.jpg" alt="A note on a changed diff line sent back to the agent" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/review/annotate-ai-diff"><picture><source srcset="docs/assets/readme-features/annotate-ai-diffs.webp" type="image/webp"><img src="docs/assets/readme-features/annotate-ai-diffs.poster.jpg" alt="A note on a changed diff line sent back to the agent" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -106,11 +121,11 @@ Review diffs, leave notes on exact changed lines, and send focused feedback back
 
 Draft commit messages and pull requests from the diff, then send failing checks or PR review comments back to an agent to fix.
 
-[Docs →](https://www.onocc.dev/docs/review/commit-push)
+[Docs →](https://occ.dev/docs/review/commit-push)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/review/commit-push"><picture><source srcset="docs/assets/readme-features/git-integration.webp" type="image/webp"><img src="docs/assets/readme-features/git-integration.poster.jpg" alt="Drafting a commit and pull request, then sending a review comment back to the agent" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/review/commit-push"><picture><source srcset="docs/assets/readme-features/git-integration.webp" type="image/webp"><img src="docs/assets/readme-features/git-integration.poster.jpg" alt="Drafting a commit and pull request, then sending a review comment back to the agent" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -120,11 +135,11 @@ Draft commit messages and pull requests from the diff, then send failing checks 
 
 Quickly split tasks into isolated environments, so multiple agents can work side by side without interfering with each other.
 
-[Docs →](https://www.onocc.dev/docs/model/worktrees)
+[Docs →](https://occ.dev/docs/model/worktrees)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/model/worktrees"><picture><source srcset="docs/assets/readme-features/parallel-worktrees.webp" type="image/webp"><img src="docs/assets/readme-features/parallel-worktrees.poster.jpg" alt="Creating a new worktree with its own agent next to other running worktrees" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/model/worktrees"><picture><source srcset="docs/assets/readme-features/parallel-worktrees.webp" type="image/webp"><img src="docs/assets/readme-features/parallel-worktrees.poster.jpg" alt="Creating a new worktree with its own agent next to other running worktrees" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -134,11 +149,11 @@ Quickly split tasks into isolated environments, so multiple agents can work side
 
 Click any element in OCC's browser to copy its HTML, styles, and selector, then paste it into your agent's chat.
 
-[Docs →](https://www.onocc.dev/docs/browser/design-mode)
+[Docs →](https://occ.dev/docs/browser/design-mode)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/browser/design-mode"><picture><source srcset="docs/assets/readme-features/design-mode.webp" type="image/webp"><img src="docs/assets/readme-features/design-mode.poster.jpg" alt="Picking a button in OCC's browser and sending it to the agent's chat" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/browser/design-mode"><picture><source srcset="docs/assets/readme-features/design-mode.webp" type="image/webp"><img src="docs/assets/readme-features/design-mode.poster.jpg" alt="Picking a button in OCC's browser and sending it to the agent's chat" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -148,11 +163,11 @@ Click any element in OCC's browser to copy its HTML, styles, and selector, then 
 
 See your GitHub and Linear tasks in one place, and start a workspace for each when you're ready to build.
 
-[Docs →](https://www.onocc.dev/docs/review/linear)
+[Docs →](https://occ.dev/docs/review/linear)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/review/linear"><picture><source srcset="docs/assets/readme-features/github-linear-tasks.webp" type="image/webp"><img src="docs/assets/readme-features/github-linear-tasks.poster.jpg" alt="GitHub and Linear issues in OCC, with a workspace started from a Linear issue" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/review/linear"><picture><source srcset="docs/assets/readme-features/github-linear-tasks.webp" type="image/webp"><img src="docs/assets/readme-features/github-linear-tasks.poster.jpg" alt="GitHub and Linear issues in OCC, with a workspace started from a Linear issue" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -162,11 +177,11 @@ See your GitHub and Linear tasks in one place, and start a workspace for each wh
 
 Anything you can do in OCC, your agents can do too: create worktrees, start workers, drive the browser and desktop apps, and schedule automations, all from the command line.
 
-[Docs →](https://www.onocc.dev/docs/cli/overview)
+[Docs →](https://occ.dev/docs/cli/overview)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/cli/overview"><picture><source srcset="docs/assets/readme-features/occ-cli.webp" type="image/webp"><img src="docs/assets/readme-features/occ-cli.poster.jpg" alt="An agent running occ worktree create to start a worker in a new worktree" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/cli/overview"><picture><source srcset="docs/assets/readme-features/occ-cli.webp" type="image/webp"><img src="docs/assets/readme-features/occ-cli.poster.jpg" alt="An agent running occ worktree create to start a worker in a new worktree" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -176,11 +191,11 @@ Anything you can do in OCC, your agents can do too: create worktrees, start work
 
 Themes, editors, languages, and panels from the community, installed in a click.
 
-[Browse plugins →](https://www.onocc.dev/plugins)
+[Browse plugins →](https://occ.dev/plugins)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/plugins"><picture><source srcset="docs/assets/readme-features/plugins.webp" type="image/webp"><img src="docs/assets/readme-features/plugins.poster.jpg" alt="Installing the OCC Midnight theme from the plugin catalog" width="100%" /></picture></a>
+  <a href="https://occ.dev/plugins"><picture><source srcset="docs/assets/readme-features/plugins.webp" type="image/webp"><img src="docs/assets/readme-features/plugins.poster.jpg" alt="Installing the OCC Midnight theme from the plugin catalog" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -190,25 +205,27 @@ Themes, editors, languages, and panels from the community, installed in a click.
 
 Put agents, terminals, browsers, and diffs side by side in split panes shaped to the task.
 
-[Docs →](https://www.onocc.dev/docs/model/tabs-panes-splits)
+[Docs →](https://occ.dev/docs/model/tabs-panes-splits)
 
 </td>
 <td width="50%">
-  <a href="https://www.onocc.dev/docs/model/tabs-panes-splits"><picture><source srcset="docs/assets/readme-features/split-anything.webp" type="image/webp"><img src="docs/assets/readme-features/split-anything.poster.jpg" alt="Dragging tabs into split panes with an agent, browser, terminal, and diff" width="100%" /></picture></a>
+  <a href="https://occ.dev/docs/model/tabs-panes-splits"><picture><source srcset="docs/assets/readme-features/split-anything.webp" type="image/webp"><img src="docs/assets/readme-features/split-anything.poster.jpg" alt="Dragging tabs into split panes with an agent, browser, terminal, and diff" width="100%" /></picture></a>
 </td>
 </tr>
 </table>
 
 **Also in the box:**
 
-- **[Drag Files to Agents](https://www.onocc.dev/docs/editing/file-explorer)**: drag files from the explorer, or images from your desktop, straight into an agent's prompt.
-- **[Jump Anywhere](https://www.onocc.dev/docs/model/quick-open)**: one shortcut jumps to any workspace or tab across every repo and host.
-- **[Rich Previews](https://www.onocc.dev/docs/editing/viewers)**: open images, PDFs, and Markdown right in the workspace, next to the agent that made them.
-- **[Mobile Emulator](https://www.onocc.dev/docs/cli/overview#mobile-emulator)**: run an iOS Simulator or Android emulator beside your agent, and let it tap, type, and check its own work.
-- **[Dictation](https://www.onocc.dev/docs/settings#voice)**: press a shortcut and talk. OCC types what you say into the agent's prompt or terminal.
-- **[Usage &amp; Accounts](https://www.onocc.dev/docs/agents/usage-tracking)**: see how much of your agent limits you've used and when they reset, and switch accounts without logging out.
-- **[Automations](https://www.onocc.dev/docs/cli/automations)**: schedule prompts to run on any repo: nightly dependency bumps, weekly triage, flaky-test sweeps.
-- **[Computer Use](https://www.onocc.dev/docs/cli/computer-use)**: when there's no CLI or API, agents can see and drive desktop apps and external browsers.
+- **[Bot Schedules &amp; Triggers](https://occ.dev/docs/bots#put-it-on-a-schedule)**: run a bot every weekday at 9, or when a pull request opens, a check fails, or a webhook fires.
+- **[Bot Memory in Markdown](https://occ.dev/docs/bots/security#what-you-can-review)**: a bot's soul and memory are plain Markdown files (`SOUL.md`, `MEMORY.md`) you can read and edit.
+- **[Drag Files to Agents](https://occ.dev/docs/editing/file-explorer)**: drag files from the explorer, or images from your desktop, straight into an agent's prompt.
+- **[Jump Anywhere](https://occ.dev/docs/model/quick-open)**: one shortcut jumps to any workspace or tab across every repo and host.
+- **[Rich Previews](https://occ.dev/docs/editing/viewers)**: open images, PDFs, and Markdown right in the workspace, next to the agent that made them.
+- **[Mobile Emulator](https://occ.dev/docs/cli/overview#mobile-emulator)**: run an iOS Simulator or Android emulator beside your agent, and let it tap, type, and check its own work.
+- **[Dictation](https://occ.dev/docs/settings#voice)**: press a shortcut and talk. OCC types what you say into the agent's prompt or terminal.
+- **[Usage &amp; Accounts](https://occ.dev/docs/agents/usage-tracking)**: see how much of your agent limits you've used and when they reset, and switch accounts without logging out.
+- **[Automations](https://occ.dev/docs/cli/automations)**: schedule prompts to run on any repo: nightly dependency bumps, weekly triage, flaky-test sweeps.
+- **[Computer Use](https://occ.dev/docs/cli/computer-use)**: when there's no CLI or API, agents can see and drive desktop apps and external browsers.
 - **And many, many more**: we ship daily, so this list is perpetually behind. The [changelog](https://github.com/stablyai/occ/releases) is the real feature list.
 
 ---
@@ -230,7 +247,7 @@ Works with **any CLI agent** — if it runs in a terminal, it runs in OCC.
   <a href="https://mimo.xiaomi.com/coder"><kbd><img src="https://www.google.com/s2/favicons?domain=mimo.xiaomi.com&sz=64" alt="MiMo Code logo" width="16" valign="middle" /> MiMo Code</kbd></a> &nbsp;
   <a href="https://ampcode.com/manual#install"><kbd><img src="https://www.google.com/s2/favicons?domain=ampcode.com&sz=64" alt="Amp logo" width="16" valign="middle" /> Amp</kbd></a> &nbsp;
   <a href="https://openclaude.gitlawb.com/"><kbd><img src="resources/openclaude-logo.png" alt="OpenClaude logo" width="16" valign="middle" /> OpenClaude</kbd></a> &nbsp;
-  <a href="https://antigravity.google/docs/cli-overview"><kbd><img src="https://www.google.com/s2/favicons?domain=antigravity.google&sz=64" alt="Antigravity logo" width="16" valign="middle" /> Antigravity</kbd></a> &nbsp;
+  <a href="https://antigravity.google/docs/getting-started?tab=cli"><kbd><img src="https://www.google.com/s2/favicons?domain=antigravity.google&sz=64" alt="Antigravity logo" width="16" valign="middle" /> Antigravity</kbd></a> &nbsp;
   <a href="https://pi.dev"><kbd><img src="https://pi.dev/favicon.svg" alt="Pi logo" width="16" valign="middle" /> Pi</kbd></a> &nbsp;
   <a href="https://omp.sh"><kbd><img src="https://omp.sh/favicon.svg" alt="oh-my-pi logo" width="16" valign="middle" /> oh-my-pi</kbd></a> &nbsp;
   <a href="https://hermes-agent.nousresearch.com/docs/"><kbd><img src="https://www.google.com/s2/favicons?domain=nousresearch.com&sz=64" alt="Hermes Agent logo" width="16" valign="middle" /> Hermes Agent</kbd></a> &nbsp;
@@ -261,7 +278,7 @@ Works with **any CLI agent** — if it runs in a terminal, it runs in OCC.
 
 ### Desktop — macOS, Windows, Linux
 
-- **[Download from onOCC.dev](https://onocc.dev/download)**
+- **[Download from occ.dev](https://occ.dev/download)**
 - Or grab a build directly: [macOS Apple Silicon](https://github.com/stablyai/occ/releases/latest/download/occ-macos-arm64.dmg) · [macOS Intel](https://github.com/stablyai/occ/releases/latest/download/occ-macos-x64.dmg) · [Windows (.exe)](https://github.com/stablyai/occ/releases/latest/download/occ-windows-setup.exe) · [Linux AppImage](https://github.com/stablyai/occ/releases/latest/download/occ-linux.AppImage) · [All builds](https://github.com/stablyai/occ/releases/latest)
 
 _Or via a package manager:_
@@ -272,6 +289,8 @@ _Or via a package manager:_
 brew install --cask stablyai/occ/occ
 # Upgrade an existing install
 brew upgrade --cask stablyai/occ/occ
+# Release candidates (conflicts with the stable cask; uninstall it first)
+brew install --cask stablyai/occ/occ@rc
 
 # Arch Linux (AUR) — or stably-occ-git to build from source
 yay -S stably-occ-bin
@@ -282,7 +301,7 @@ yay -S stably-occ-bin
 Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **iOS:** [Download on the App Store](https://apps.apple.com/us/app/occ-ide/id6766130217)
-- **Android:** [Download APK](https://www.onocc.dev/download/android) · [Install guide](https://www.onocc.dev/docs/android-apk)
+- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.occ.app) · [Download APK](https://occ.dev/download/android) · [Install guide](https://occ.dev/docs/android-apk)
 
 ---
 
@@ -290,14 +309,12 @@ Pair with your desktop app to monitor and steer your agents from your phone.
 
 - **Discord:** Join the community on **[Discord](https://discord.gg/fzjDKHxv8Q)**.
 - **Twitter / X:** Follow **[@occ_build](https://x.com/occ_build)** for updates and announcements.
-- **WeChat:** Scan to join an OCC community WeChat group. If one group is full, join another.
+- **WeChat:** Scan to join OCC community WeChat Group 20.
 
-  <img src="docs/assets/wechat-qr-group14.jpg" alt="WeChat QR code for the OCC community" width="160" />
-  <img src="docs/assets/wechat-qr-group15.jpg" alt="WeChat QR code for the OCC community" width="160" />
-  <img src="docs/assets/wechat-qr-group16.jpg" alt="WeChat QR code for the OCC community" width="160" />
+  <img src="docs/assets/wechat-qr.jpg" alt="WeChat QR code for OCC community Group 20" width="160" />
 
 - **Feedback &amp; Ideas:** We ship fast. Missing something? [Request a new feature](https://github.com/stablyai/occ/issues).
-- **Privacy:** See the [privacy &amp; telemetry docs](https://www.onocc.dev/docs/telemetry) for what anonymous usage data OCC collects and how to opt out.
+- **Privacy:** See the [privacy &amp; telemetry docs](https://occ.dev/docs/telemetry) for what anonymous usage data OCC collects and how to opt out.
 - **Show Support:** [Star](https://github.com/stablyai/occ) this repo to follow along with our daily ships.
 
 ---

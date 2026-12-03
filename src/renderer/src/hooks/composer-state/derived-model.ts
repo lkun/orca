@@ -1,11 +1,17 @@
-import type { GitHubWorkItem } from '../../../../shared/github/work-item-types'
-import type { OCCHooks, SetupRunPolicy } from '../../../../shared/occ-yaml-hook-types'
+import type { useProjectGroupSetup } from './workspace-setup/use-project-group-setup'
+import type { FolderSetupSupport } from '@/lib/workspace/creation/setup/folder-setup-support'
+import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
+import type {
+  OCCHooks,
+  SetupRunPolicy
+} from '../../../../shared/workspace-setup/occ-yaml-hook-types'
 import type { SparsePreset } from '../../../../shared/worktree/create-types'
-import type { RetiredNameRegistry } from '../../../../shared/worktree/retired-name-registry'
-import type { GitHubLinkQuery } from '@/lib/github-links'
-import type { SetupConfig } from '../../../../shared/occ-hook-setup-config'
+import type { RetiredNameRegistry } from '../../../../shared/worktree/naming/retired-name-registry'
+import type { GitHubLinkQuery } from '../../../../shared/new-workspace/github-links'
+import type { SetupConfig } from '../../../../shared/workspace-setup/hooks/occ-hook-setup-config'
 
 export type ComposerDerivedModel = {
+  groupSetup: ReturnType<typeof useProjectGroupSetup>
   sparsePresetsForRepo: SparsePreset[]
   sparsePresets: SparsePreset[]
   normalizedSparseDirectories: string[]
@@ -15,6 +21,8 @@ export type ComposerDerivedModel = {
   effectiveLinkedPR: number | null
   currentYamlHooks: OCCHooks | null
   setupConfig: SetupConfig | null
+  /** False for a folder project whose host predates folder setup; its setup controls stay hidden. */
+  setupSupport: FolderSetupSupport
   setupPolicy: SetupRunPolicy
   linkedWorkItemProvider: 'github' | 'gitlab' | 'linear' | 'jira' | null
   requiresExplicitSetupChoice: boolean

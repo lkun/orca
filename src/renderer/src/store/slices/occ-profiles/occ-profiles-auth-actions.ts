@@ -7,7 +7,7 @@ import type {
   RefreshCurrentOCCProfileAuthResult,
   SelectOCCProfileOrgResult,
   SignOutCurrentOCCProfileResult
-} from '../../../../../shared/occ-profiles'
+} from '../../../../../shared/occ-profiles/occ-profiles'
 import type { AppState } from '../../types'
 
 export type OCCProfilesAuthActions = {
@@ -17,7 +17,9 @@ export type OCCProfilesAuthActions = {
   }) => Promise<CreateCloudLinkedOCCProfileResult | null>
   connectCurrentOCCProfile: () => Promise<ConnectCurrentOCCProfileResult | null>
   refreshCurrentOCCProfileAuth: () => Promise<RefreshCurrentOCCProfileAuthResult | null>
-  signOutCurrentOCCProfile: () => Promise<SignOutCurrentOCCProfileResult | null>
+  signOutCurrentOCCProfile: (options?: {
+    suppressSuccessToast?: boolean
+  }) => Promise<SignOutCurrentOCCProfileResult | null>
   selectOCCProfileOrg: (orgId: string) => Promise<SelectOCCProfileOrgResult | null>
 }
 
@@ -178,7 +180,7 @@ export const createOCCProfilesAuthActions: StateCreator<
       }
     },
 
-    signOutCurrentOCCProfile: async () => {
+    signOutCurrentOCCProfile: async (options) => {
       nextConnectAttempt += 1
       appliedConnectAttempt = nextConnectAttempt
       try {
@@ -188,9 +190,9 @@ export const createOCCProfilesAuthActions: StateCreator<
           occProfiles: result.profiles,
           occProfileAuthStatus: result.auth
         })
-        if (result.auth.state !== 'connected') {
+        if (!options?.suppressSuccessToast && result.auth.state !== 'connected') {
           toast.success(
-            translate('auto.store.slices.occ.profiles.a37b5e6d37', 'Signed out of profile')
+            translate('auto.store.slices.occ.profiles.a37b5e6d37', 'Signed out of OCC')
           )
         }
         return result

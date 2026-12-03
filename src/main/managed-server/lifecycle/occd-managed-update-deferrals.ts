@@ -1,4 +1,4 @@
-import type { OCCdManagedDeferral } from '../../../shared/occd-managed-runtime'
+import type { OCCdManagedDeferral } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import type { OCCdActivationRecord } from '../activation/occd-activation-record'
 
 type RecordedDeferral = OCCdManagedDeferral & { deferredAt: string }

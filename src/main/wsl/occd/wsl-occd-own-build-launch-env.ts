@@ -1,5 +1,5 @@
 import { hostMallocTunablesLaunchEnv } from '../../memory/host-malloc-tunables'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 
 /** An older slot would leak GLIBC_TUNABLES to user shells, so only this build's own slot gets it. */
 export function withOwnBuildLaunchEnv<T extends OCCdHostTransport>(
