@@ -188,6 +188,56 @@ if (!bridgeAnchorSeen) {
   console.log(`fork bridge patch applied: ${bridgePatched}`)
 }
 
+// Fork patch: page-storage keys cross the page<->shell boundary as wire literals.
+// Stock shells hold upstream `orca:*` keys and pass non-negotiated ones into
+// init.storage unfiltered, so a renamed key makes the page refuse the whole init
+// frame; a page already parked never re-asks ready and hangs unpainted forever
+// (page-ready-deadlock, readyAsks=1). Restore the upstream key literals after the
+// global rename. When upstream adds a key to page-storage-keys.ts, add it here too.
+const PAGE_STORAGE_WIRE_KEYS = [
+  'occ:terminal-accessory-layout',
+  'occ:custom-accessory-keys',
+  'occ:terminalTextScale',
+  'occ:terminalFontStyle',
+  'occ:terminalAutocompleteEnabled',
+  'occ:terminalLinkOpenMode',
+  'occ:nativeChatText',
+  'occ:usagePercentageDisplay',
+  'occ:last-visited-worktree',
+  'occ:hostSidebarWidth',
+  'occ:hostDockWidth',
+  'occ:defaultSessionView',
+  'occ:mobileStructuredSendOperations:v1',
+  'occ:terminalSplitLayout',
+  'occ:newAgentSurface',
+  'occ:pins:',
+  'occ:nativeChatTabs:',
+  'occ:terminalLiveInputDisabled:',
+  'occ:terminalDrafts:'
+]
+let storagePatched = 0
+for (const rel of files) {
+  if (!rel.startsWith('mobile/src/') || (!rel.endsWith('.ts') && !rel.endsWith('.tsx'))) {
+    continue
+  }
+  const abs = path.join(target, rel)
+  let text
+  try {
+    text = fs.readFileSync(abs, 'utf8')
+  } catch {
+    continue
+  }
+  let next = text
+  for (const key of PAGE_STORAGE_WIRE_KEYS) {
+    next = next.split(key).join(`orca:${key.slice(4)}`)
+  }
+  if (next !== text) {
+    fs.writeFileSync(abs, next)
+    storagePatched++
+  }
+}
+console.log(`fork page-storage wire patch applied: ${storagePatched}`)
+
 // Plugin tree hashes cover file names and bytes, so refresh them after the rename.
 const pluginIndex = path.join(target, 'resources/plugins/launch/bundled-plugins.json')
 if (fs.existsSync(pluginIndex)) {

@@ -62,8 +62,12 @@ export PATH="$HOME/.local/node24/bin:$PATH"
 pnpm install
 pnpm -C mobile install
 pnpm tc
+pnpm build:mobile-web
 pnpm build:unpack
 ```
+
+`pnpm build:mobile-web` 必须在 `build:unpack` 之前：`build:unpack` 只把 `out/mobile-web`
+原样嵌入 App，不重建页面 bundle。页面源码变了而没跑它，打出的桌面内嵌的就是旧 bundle。
 
 `pnpm install` 会更新两个 lockfile。必须把改动合并进同步提交：
 
@@ -115,14 +119,50 @@ git push origin "v<upstream-version>-occ.<n>"
 
 ## 常见失败
 
-| 现象                                    | 处理                                                                                                                                                                                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packaged bytes do not match ...plugin` | 插件哈希没刷新；确认 `apply.mjs` 的 hash 刷新段执行，重跑同步                                                                                                                                                                                 |
-| `pnpm install` 改 lockfile              | 正常，`git add` 后 amend 进同步提交                                                                                                                                                                                                           |
-| git 报 `could not read Username`        | 代理或认证问题；`gh auth status`，代理改 `7897`                                                                                                                                                                                               |
-| git worktree 残留                       | `git worktree prune`，再重跑                                                                                                                                                                                                                  |
-| 上游改了 relay 协议                     | 检查 `scripts/occ-rebrand/apply.mjs` 的恢复常量列表，补新 wire 字符串                                                                                                                                                                         |
-| 手机官方壳报 `page-ready-deadline`      | 页面读桥双语补丁丢了；apply.mjs 会打印 `fork bridge patch applied: 1`，若打印 `NOT applied` 说明上游改了读桥函数形状，需手动跟进修 apply.mjs（2026-12-03 发生过一次：同步洗掉 `occBridge ?? orcaBridge`，手机「应用已加载，但未能完成启动」） |
+| 现象                                           | 处理                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packaged bytes do not match ...plugin`        | 插件哈希没刷新；确认 `apply.mjs` 的 hash 刷新段执行，重跑同步                                                                                                                                                                                                                                                                                         |
+| `pnpm install` 改 lockfile                     | 正常，`git add` 后 amend 进同步提交                                                                                                                                                                                                                                                                                                                   |
+| git 报 `could not read Username`               | 代理或认证问题；`gh auth status`，代理改 `7897`                                                                                                                                                                                                                                                                                                       |
+| git worktree 残留                              | `git worktree prune`，再重跑                                                                                                                                                                                                                                                                                                                          |
+| 上游改了 relay 协议                            | 检查 `scripts/occ-rebrand/apply.mjs` 的恢复常量列表，补新 wire 字符串                                                                                                                                                                                                                                                                                 |
+| 手机官方壳报 `page-ready-deadline`             | 页面读桥双语补丁丢了；apply.mjs 会打印 `fork bridge patch applied: 1`，若打印 `NOT applied` 说明上游改了读桥函数形状，需手动跟进修 apply.mjs（2026-12-03 发生过一次：同步洗掉 `occBridge ?? orcaBridge`，手机「应用已加载，但未能完成启动」）                                                                                                         |
+| 手机官方壳卡「正在打开工作区」且 `readyAsks=1` | 页面存储键 wire 字面量被改名；apply.mjs 会打印 `fork page-storage wire patch applied: N`，若为 `applied: 0` 说明上游新增/移动了键，需把新键加进 `PAGE_STORAGE_WIRE_KEYS`（2026-12-03 发生过一次：`orca:*` 被改成 `occ:*`，官方壳把持有的历史 `orca:*` 键透传进 init，页面整帧拒收；被 park 的页面永不重问 ready → 永久死锁，见下「wire 字面量铁律」） |
+
+## wire 字面量铁律（页面 ↔ 官方壳边界）
+
+穿过手机 page↔壳 边界的字符串一律保持上游 `orca` 命名，rebrand 不碰：
+
+- 页面存储键（`mobile/src/mobile-web-shell/page-storage/page-storage-keys.ts` 全部键 + 各处硬编码引用）：官方壳的持久化存储里只有 `orca:*` 键，会把非协商键无条件透传进 `init.storage`；页面 schema 按 `isPageStorageKey` 闭集校验，遇到陌生键整帧拒收 init
+- `window.orcaBridge`（官方壳注入名；fork 页面必须双读 `occBridge ?? orcaBridge`）
+- relay/e2ee/pair 协议字符串（apply.mjs 的 `replacements` 恢复列表，只作用于 `src/main/`、`src/shared/`）
+
+rebrand 只改品牌呈现（UI 文案、包名、图标），不改协议与存储键。
+
+## 打包陷阱：桌面服务的是 App 内嵌副本，不是 `out/mobile-web`
+
+打包版桌面（`dist/*/OCC.app`）通过 RPC `mobileWeb.bundle.manifest` 服务的是
+`OCC.app/Contents/Resources/app.asar.unpacked/out/mobile-web/`（构建时嵌入的副本）。
+改了页面代码后只跑 `pnpm build:mobile-web` 刷新 `out/mobile-web` 是**无效**的：手机查
+manifest 发现 buildId 没变，不会下载新 bundle，现象就是「没触发下载、照旧卡死」。
+
+正确顺序（改了 `mobile/` 页面源码后）：
+
+```bash
+pnpm build:mobile-web   # 重建页面 bundle（buildId 内容寻址，必然变化）
+pnpm build:unpack       # 重打包桌面，把新 bundle 嵌进 app.asar.unpacked
+```
+
+验证内嵌副本已更新：
+
+```bash
+grep -o '"buildId": "[a-f0-9]\{16\}' \
+  "dist/mac-arm64/OCC.app/Contents/Resources/app.asar.unpacked/out/mobile-web/manifest.json"
+```
+
+手机侧验收：杀掉 App 重开 → 首次打开会下载新 bundle（18.5MB，画面停留加载属正常）→
+下载后进入工作区。若怀疑没下载，桌面 `mobileWeb.bundle.manifest` 返回的 buildId 与手机
+App「连接日志」里的 `build=` 前缀对照即可。
 
 ## 只拿单个修复
 

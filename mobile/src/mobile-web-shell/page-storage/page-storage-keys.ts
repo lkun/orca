@@ -17,45 +17,45 @@
  * (rulings-ota-c7.md ruling 7).
  */
 export const TERMINAL_SHORTCUT_STORAGE_KEYS = [
-  'occ:terminal-accessory-layout',
-  'occ:custom-accessory-keys'
+  'orca:terminal-accessory-layout',
+  'orca:custom-accessory-keys'
 ] as const
 
 export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   ...TERMINAL_SHORTCUT_STORAGE_KEYS,
-  'occ:terminalTextScale',
-  'occ:terminalFontStyle',
-  'occ:terminalAutocompleteEnabled',
-  'occ:terminalLinkOpenMode',
+  'orca:terminalTextScale',
+  'orca:terminalFontStyle',
+  'orca:terminalAutocompleteEnabled',
+  'orca:terminalLinkOpenMode',
   /** Chat text size, font and spacing, so an open chat follows Settings too. */
-  'occ:nativeChatText',
+  'orca:nativeChatText',
   /** Used or remaining on usage bars, so an open Accounts page follows Settings. */
-  'occ:usagePercentageDisplay'
+  'orca:usagePercentageDisplay'
 ] as const
 
 export const PAGE_STORAGE_EXACT_KEYS = [
-  'occ:last-visited-worktree',
-  'occ:hostSidebarWidth',
-  'occ:hostDockWidth',
-  'occ:terminal-accessory-layout',
-  'occ:custom-accessory-keys',
-  'occ:defaultSessionView',
+  'orca:last-visited-worktree',
+  'orca:hostSidebarWidth',
+  'orca:hostDockWidth',
+  'orca:terminal-accessory-layout',
+  'orca:custom-accessory-keys',
+  'orca:defaultSessionView',
   /** Legacy journal access for embedded pages served by older hosts. */
-  'occ:mobileStructuredSendOperations:v1',
-  'occ:terminalTextScale',
-  'occ:terminalAutocompleteEnabled',
+  'orca:mobileStructuredSendOperations:v1',
+  'orca:terminalTextScale',
+  'orca:terminalAutocompleteEnabled',
   /** Whether a terminal link opens in OCC's browser or the phone's. */
-  'occ:terminalLinkOpenMode',
+  'orca:terminalLinkOpenMode',
   /** The split terminal's chosen direction. */
-  'occ:terminalSplitLayout',
+  'orca:terminalSplitLayout',
   /** Terminal font, line spacing and weight. */
-  'occ:terminalFontStyle',
+  'orca:terminalFontStyle',
   /** Chat text size, font and spacing; a pinch in a chat saves here. */
-  'occ:nativeChatText',
+  'orca:nativeChatText',
   /** The New Tab sheet's Chat or CLI pick. */
-  'occ:newAgentSurface',
+  'orca:newAgentSurface',
   /** Whether usage bars show the percentage used or remaining. */
-  'occ:usagePercentageDisplay'
+  'orca:usagePercentageDisplay'
 ] as const
 
 /**
@@ -64,11 +64,11 @@ export const PAGE_STORAGE_EXACT_KEYS = [
  * the host sends these only to a page whose `ready` named them in `storageKeys`.
  */
 export const NEGOTIATED_PAGE_STORAGE_KEYS = [
-  'occ:terminalSplitLayout',
-  'occ:terminalFontStyle',
-  'occ:nativeChatText',
-  'occ:newAgentSurface',
-  'occ:usagePercentageDisplay'
+  'orca:terminalSplitLayout',
+  'orca:terminalFontStyle',
+  'orca:nativeChatText',
+  'orca:newAgentSurface',
+  'orca:usagePercentageDisplay'
 ] as const
 
 /** Whether a page that declared `storageKeys` (null: declared nothing) reads this key in `init`. */
@@ -93,10 +93,10 @@ export function pageStorageForReader(
 }
 
 export const PAGE_STORAGE_KEY_PREFIXES = [
-  'occ:pins:',
-  'occ:nativeChatTabs:',
-  'occ:terminalLiveInputDisabled:',
-  'occ:terminalDrafts:'
+  'orca:pins:',
+  'orca:nativeChatTabs:',
+  'orca:terminalLiveInputDisabled:',
+  'orca:terminalDrafts:'
 ] as const
 
 export const PAGE_STORAGE_MAX_VALUE_CHARS = 16 * 1024
@@ -135,9 +135,9 @@ export function pageRouteWorkspace(
 }
 
 const WORKSPACE_KEY_PREFIXES = [
-  'occ:nativeChatTabs:',
-  'occ:terminalLiveInputDisabled:',
-  'occ:terminalDrafts:'
+  'orca:nativeChatTabs:',
+  'orca:terminalLiveInputDisabled:',
+  'orca:terminalDrafts:'
 ] as const
 
 export function workspaceScopedKey(prefix: string, hostId: string, worktreeId: string): string {
@@ -164,7 +164,7 @@ export function pageStorageKeysForRoute(hostId: string, routePathname: string): 
       : WORKSPACE_KEY_PREFIXES.map((prefix) =>
           workspaceScopedKey(prefix, hostId, workspace.worktreeId)
         )
-  return [...PAGE_STORAGE_EXACT_KEYS, `occ:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
+  return [...PAGE_STORAGE_EXACT_KEYS, `orca:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
 }
 
 // Narrow key shapes to this host/workspace; host-area pages additionally reach this host’s other workspaces.

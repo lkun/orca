@@ -6,7 +6,7 @@ import {
   type TerminalFontStyle
 } from '../terminal/preferences/terminal-font-style'
 
-const PINS_PREFIX = 'occ:pins:'
+const PINS_PREFIX = 'orca:pins:'
 // Push-service consent is independent of legacy socket notifications.
 const NOTIF_KEY = 'occ:pushServiceNotificationsEnabled'
 
@@ -70,8 +70,8 @@ export async function saveRemotePushHostRegistrations(
   await AsyncStorage.setItem(REMOTE_PUSH_HOST_REGISTRATIONS_KEY, JSON.stringify(value))
 }
 
-const TEXT_SCALE_KEY = 'occ:terminalTextScale'
-const FONT_STYLE_KEY = 'occ:terminalFontStyle'
+const TEXT_SCALE_KEY = 'orca:terminalTextScale'
+const FONT_STYLE_KEY = 'orca:terminalFontStyle'
 
 // Older builds stored 50–200% presets; snap those to the nearest whole point. The fallback is the device default.
 function parseTerminalTextScale(raw: string | null, fallback: number): number {
@@ -134,7 +134,7 @@ export function subscribeTerminalFontSettings(
   }
 }
 
-const SIDEBAR_WIDTH_KEY = 'occ:hostSidebarWidth'
+const SIDEBAR_WIDTH_KEY = 'orca:hostSidebarWidth'
 
 // Caller also caps this tablet/foldable sidebar against the window to preserve detail space.
 export const HOST_SIDEBAR_MIN_WIDTH = 280
@@ -165,7 +165,7 @@ export async function saveHostSidebarWidth(width: number): Promise<void> {
   await persistMirrored(SIDEBAR_WIDTH_KEY, value)
 }
 
-const DOCK_WIDTH_KEY = 'occ:hostDockWidth'
+const DOCK_WIDTH_KEY = 'orca:hostDockWidth'
 
 // Match left sidebar bounds; caller caps the dock against window width to preserve terminal space.
 export const HOST_DOCK_MIN_WIDTH = 280
@@ -200,7 +200,7 @@ export async function saveHostDockWidth(width: number): Promise<void> {
 export type MobileLinkOpenMode = 'ask' | 'occ-browser' | 'phone-browser'
 
 // The key predates chat links following this choice; renaming it would drop saved choices.
-const LINK_OPEN_MODE_KEY = 'occ:terminalLinkOpenMode'
+const LINK_OPEN_MODE_KEY = 'orca:terminalLinkOpenMode'
 export const DEFAULT_LINK_OPEN_MODE: MobileLinkOpenMode = 'ask'
 let linkOpenModeWriteBarrier: Promise<void> | null = null
 
@@ -255,7 +255,7 @@ export async function savePinnedIds(hostId: string, ids: Set<string>): Promise<v
 }
 
 export type TerminalSplitLayout = 'auto' | 'side-by-side' | 'stacked'
-const TERMINAL_SPLIT_LAYOUT_KEY = 'occ:terminalSplitLayout'
+const TERMINAL_SPLIT_LAYOUT_KEY = 'orca:terminalSplitLayout'
 let terminalSplitLayoutWrite: Promise<void> = Promise.resolve()
 
 export async function loadTerminalSplitLayout(): Promise<TerminalSplitLayout> {
