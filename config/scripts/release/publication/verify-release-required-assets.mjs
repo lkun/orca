@@ -11,6 +11,7 @@ export function getRequiredReleaseAssetNames(tag) {
     'latest-linux-arm64.yml',
     'latest-mac.yml',
     'latest.yml',
+    'latest-arm64.yml',
     'occ-linux.AppImage',
     'occ-linux-arm64.AppImage',
     `occ-ide_${version}_amd64.deb`,
@@ -19,6 +20,8 @@ export function getRequiredReleaseAssetNames(tag) {
     `occ-ide-${version}.aarch64.rpm`,
     'occ-windows-setup.exe',
     'occ-windows-setup.exe.blockmap',
+    'occ-windows-setup-arm64.exe',
+    'occ-windows-setup-arm64.exe.blockmap',
     `OCC-${version}-mac.zip`,
     `OCC-${version}-mac.zip.blockmap`,
     `OCC-${version}-arm64-mac.zip`,
@@ -94,7 +97,8 @@ export async function verifyRequiredReleaseAssets({ repo, tag, token }) {
     'latest-linux.yml',
     'latest-linux-arm64.yml',
     'latest-mac.yml',
-    'latest.yml'
+    'latest.yml',
+    'latest-arm64.yml'
   ]
 
   for (const manifestName of manifestNames) {

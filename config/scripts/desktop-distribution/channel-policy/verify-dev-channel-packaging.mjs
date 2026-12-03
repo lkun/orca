@@ -17,13 +17,11 @@ import { pathToFileURL } from 'node:url'
 
 const CHANNEL_REPOS = {
   hourly: 'occ-hourly',
-  daily: 'occ-daily',
   adhoc: 'occ-adhoc'
 }
 
 const CHANNEL_VERSION_ENV = {
   hourly: 'OCC_HOURLY_BUILD_VERSION',
-  daily: 'OCC_DAILY_BUILD_VERSION',
   adhoc: 'OCC_ADHOC_BUILD_VERSION'
 }
 
@@ -94,7 +92,7 @@ function main() {
   const { channel, platform = process.platform } = parseArgs(process.argv.slice(2))
   if (!channel) {
     console.error(
-      'Usage: verify-dev-channel-packaging.mjs --channel=<hourly|daily|adhoc> [--platform=win32]'
+      'Usage: verify-dev-channel-packaging.mjs --channel=<hourly|adhoc> [--platform=win32]'
     )
     process.exit(1)
   }

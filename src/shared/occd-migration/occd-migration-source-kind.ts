@@ -5,7 +5,7 @@ import type {
   OCCdMigrationManifestSource,
   OCCdMigrationSshManifestSource
 } from './occd-migration-manifest'
-import { OCCD_MIGRATION_LOCAL_WSL_SOURCE_RUNTIME_CAPABILITY } from '../occd-runtime-capabilities'
+import { OCCD_MIGRATION_LOCAL_WSL_SOURCE_RUNTIME_CAPABILITY } from '../remote-runtime/protocol/occd-runtime-capabilities'
 
 export const OCCD_MIGRATION_SSH_RELAY_SOURCE_KIND = 'ssh-relay' as const
 

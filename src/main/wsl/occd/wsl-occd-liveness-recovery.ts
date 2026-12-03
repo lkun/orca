@@ -1,6 +1,11 @@
 /** C4 recovery uses bounded relaunch backoff, then census before publishing terminal verdicts. Recovery is never a user action, so it needs a confirmed-running distro and never boots one (E9). */
-import type { OCCdTerminalCensus } from '../../../shared/occd-terminal-census'
-import { wslHostStatusDetailText } from '../../../shared/wsl-host-failure-copy'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
+import {
+  OCCdManagedIdentityError,
+  OCCdManagedPairingRejectedError
+} from '../../managed-server/lifecycle/occd-managed-tunnel-identity'
+import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import { wslHostStatusDetailText } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-failure-copy'
 import type { WslRunningDistrosRead } from '../discovery/wsl-background-distro-gate'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import type { WslOCCdConnection } from './wsl-occd-connection-types'
@@ -86,6 +91,16 @@ export async function recoverWslOCCd(
         error instanceof Error ? error.message : error
       )
       if (!context.current()) {
+        return null
+      }
+      // Provably final (unsupported distro, changed account, sealed refusals); an unclassified `foreign` answer may be a restart, so it backs off.
+      if (
+        error instanceof OCCdHostUnsupportedError ||
+        error instanceof OCCdManagedPairingRejectedError ||
+        (error instanceof OCCdManagedIdentityError &&
+          (error.sealed || error.kind === 'replaced-server'))
+      ) {
+        context.publish({ state: 'failed', reason: error.message, terminals })
         return null
       }
     }

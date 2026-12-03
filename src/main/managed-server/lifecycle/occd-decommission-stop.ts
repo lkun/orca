@@ -4,12 +4,12 @@ import {
   cancelRemoteOCCdManagedStop,
   completeRemoteOCCdManagedStop
 } from './occd-managed-remote-stop'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
+import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
 import type {
   OCCdDaemonRetirementVerdict,
   OCCdManagedStopRequest
-} from '../../../shared/occd-stop-request'
-import { errorMessage } from '../../../shared/error-message'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 type OCCdDecommissionStopSettlement =
   | { state: 'exited'; retirement: OCCdDaemonRetirementVerdict }

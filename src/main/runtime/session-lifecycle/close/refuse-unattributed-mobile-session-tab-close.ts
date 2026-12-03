@@ -1,7 +1,7 @@
-import { OCCRuntimeWithResumeAgentSessionInWorkspace } from '../projection/resume-agent-session-in-workspace'
-import type { RuntimeMobileSessionTabCloseResult } from '../../../../shared/runtime-session-contracts'
+import { OCCRuntimeWithMcpStaleTerminals } from '../projection/mcp-stale-terminal-restart'
+import type { RuntimeMobileSessionTabCloseResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 
-export abstract class OCCRuntimeWithRefuseUnattributedMobileSessionTabClose extends OCCRuntimeWithResumeAgentSessionInWorkspace {
+export abstract class OCCRuntimeWithRefuseUnattributedMobileSessionTabClose extends OCCRuntimeWithMcpStaleTerminals {
   async refuseUnattributedMobileSessionTabClose(
     worktreeSelector: string,
     tabId: string

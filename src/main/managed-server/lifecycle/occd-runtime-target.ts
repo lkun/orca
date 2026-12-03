@@ -1,9 +1,9 @@
-import type { NodeRuntimeTarget } from '../../../shared/node-runtime-pin'
-import { resolveOCCdDeploymentTargetFacts } from '../../ssh/occd-deployment-target'
-import { OCCdHostUnsupportedError } from '../../occd/occd-host-unavailable'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { pinnedRuntimeTargetForHost } from '../../ssh/pinned-runtime-host-target'
-import type { RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
+import { resolveOCCdDeploymentTargetFacts } from '../install/occd-deployment-target'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
+import type { OCCdHostTransport } from '../install/occd-host-transport'
+import { pinnedRuntimeTargetForHost } from '../install/pinned-runtime-host-target'
+import type { RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 
 /** Lets a caller that knows the host kind add its own fix; the message is the one SSH shows. */
 export class OCCdHostGlibcUnsupportedError extends OCCdHostUnsupportedError {

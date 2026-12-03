@@ -2,10 +2,10 @@
  * Distros that can't host OCC's server, each refused with the step that fixes it. There is no
  * fallback once the WSL bridge is gone, so a refusal must say what to run, not only what failed.
  */
-import { OCCdHostUnsupportedError } from '../../occd/occd-host-unavailable'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
 import { OCCdHostGlibcUnsupportedError } from '../../managed-server/lifecycle/occd-runtime-target'
-import { RemoteNodeRuntimeSelfTestError } from '../../ssh/occd-remote-node-runtime-report'
-import { wslHostAddRefusalText } from '../../../shared/wsl-host-failure-copy'
+import { RemoteNodeRuntimeSelfTestError } from '../../managed-server/install/occd-remote-node-runtime-report'
+import { wslHostAddRefusalText } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-failure-copy'
 
 /** Keeps OCCdHostUnsupportedError's name, so callers that classify by name still see it. */
 export class WslDistroVersion1Error extends OCCdHostUnsupportedError {

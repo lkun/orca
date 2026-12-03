@@ -5,7 +5,7 @@ import {
   OCCD_MOBILE_WEB_DIR,
   OCCD_MOBILE_WEB_MANIFEST,
   occdMobileWebAssetFilenames
-} from '../../../../src/shared/occd-artifacts.ts'
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 
 const { MOBILE_WEB_BUNDLE_DIR, assertMobileWebBundleBuilt } = createRequire(import.meta.url)(
   '../../desktop-distribution/runtime-verification/verify-packaged-mobile-web-bundle.cjs'
@@ -19,7 +19,7 @@ export function stageOCCdMobileWebBundle(outputDir, bundleDir = MOBILE_WEB_BUNDL
   // The release template refuses the variable itself.
   assertNoDarkOutputOfOffSwitches([bundleDir])
   assertMobileWebBundleBuilt(bundleDir)
-  // The guard refuses unlisted files, so the tree is the manifest, its assets and a dark marker.
+  // The guard refuses unlisted files, so the tree is the manifest, its assets and catalogs, and a dark marker.
   cpSync(bundleDir, join(outputDir, ...OCCD_MOBILE_WEB_DIR.split('/')), { recursive: true })
 }
 

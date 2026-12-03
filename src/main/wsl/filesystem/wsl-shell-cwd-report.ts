@@ -1,47 +1,4 @@
 /**
- * A WSL bridge shell reports its folder at each prompt (OSC 7), so the terminal daemon's emulator,
- * and every checkpoint, follows `cd` without a guest probe. Bridge bash and zsh send none
- * themselves. Only inside WSL. The path is encoded only when it changes, and re-sent every
- * prompt so a foreign report (an ssh session that set its own) cannot stick. Bytes outside the
- * URI's unreserved set are percent-encoded as UTF-8, masked for bash 3.2's signed chars.
- */
-export const BASH_WSL_CWD_REPORT_BLOCK = `__occ_wsl_cwd_report() {
-  [[ -n "\${WSL_DISTRO_NAME:-}" ]] || return 0
-  if [[ "$PWD" != "\${__occ_wsl_cwd_reported-}" ]]; then
-    __occ_wsl_cwd_reported=$PWD
-    local LC_ALL=C __occ_e= __occ_c __occ_i
-    for (( __occ_i = 0; __occ_i < \${#PWD}; __occ_i++ )); do
-      __occ_c=\${PWD:__occ_i:1}
-      case $__occ_c in
-        [A-Za-z0-9/._~-]) __occ_e+=$__occ_c ;;
-        *) printf -v __occ_c '%d' "'$__occ_c"; printf -v __occ_c '%%%02X' $(( __occ_c & 255 )); __occ_e+=$__occ_c ;;
-      esac
-    done
-    __occ_wsl_cwd_encoded=$__occ_e
-  fi
-  printf '\\033]7;file://%s\\007' "\${__occ_wsl_cwd_encoded-}"
-}`
-
-export const ZSH_WSL_CWD_REPORT_BLOCK = `__occ_wsl_cwd_report() {
-  builtin emulate -L zsh
-  builtin setopt no_multibyte
-  [[ -n \${WSL_DISTRO_NAME:-} ]] || return 0
-  if [[ $PWD != \${__occ_wsl_cwd_reported-} ]]; then
-    builtin typeset -g __occ_wsl_cwd_reported=$PWD
-    local __occ_e= __occ_c __occ_i
-    for (( __occ_i = 1; __occ_i <= $#PWD; __occ_i++ )); do
-      __occ_c=$PWD[__occ_i]
-      case $__occ_c in
-        ([A-Za-z0-9/._~-]) __occ_e+=$__occ_c ;;
-        (*) builtin printf -v __occ_c '%d' "'$__occ_c"; builtin printf -v __occ_c '%%%02X' $(( __occ_c & 255 )); __occ_e+=$__occ_c ;;
-      esac
-    done
-    builtin typeset -g __occ_wsl_cwd_encoded=$__occ_e
-  fi
-  builtin printf '\\033]7;file://%s\\007' "\${__occ_wsl_cwd_encoded-}"
-}`
-
-/**
  * A WSL bridge sh/dash/ash pane's ENV file (read once, by interactive shells only, after the login
  * profile). It first hands ENV back to the user's own value, so children see theirs, and sources it.
  * Then, inside WSL, it prefixes PS1 with the folder report; dash has no prompt hook, so the report

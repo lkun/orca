@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { TERMINAL_SCROLLBACK_STORE_BYTE_LIMIT } from '../terminal/replay/terminal-scrollback-limits'
 import type { WorkspaceSessionState } from '../workspace-session/workspace-session-state-types'
 import {
@@ -12,19 +13,21 @@ export const MAX_OCCD_MIGRATION_SCROLLBACK_SNAPSHOTS = 512
 export const MAX_OCCD_MIGRATION_SCROLLBACK_TOTAL_BYTES = 256 * 1024 * 1024
 export const OCCD_MIGRATION_SCROLLBACK_CHUNK_BYTES = 128 * 1024
 
-export const OCCdMigrationIdentitySchema = z.string().min(1).max(256)
-export const OCCdMigrationDigestSchema = z.string().regex(/^[a-f0-9]{64}$/)
-const SnapshotRef = z.string().regex(/^v1-[a-f0-9]{32}$/)
-export const OCCdMigrationChunkBase64Schema = z
-  .string()
-  .max(Math.ceil(OCCD_MIGRATION_SCROLLBACK_CHUNK_BYTES / 3) * 4)
-  .refine((value) => {
-    try {
-      return value.length > 0 && Buffer.from(value, 'base64').toString('base64') === value
-    } catch {
-      return false
-    }
-  })
+export const OCCdMigrationIdentitySchema = lazyZodSchema(() => z.string().min(1).max(256))
+export const OCCdMigrationDigestSchema = lazyZodSchema(() => z.string().regex(/^[a-f0-9]{64}$/))
+const SnapshotRef = lazyZodSchema(() => z.string().regex(/^v1-[a-f0-9]{32}$/))
+export const OCCdMigrationChunkBase64Schema = lazyZodSchema(() =>
+  z
+    .string()
+    .max(Math.ceil(OCCD_MIGRATION_SCROLLBACK_CHUNK_BYTES / 3) * 4)
+    .refine((value) => {
+      try {
+        return value.length > 0 && Buffer.from(value, 'base64').toString('base64') === value
+      } catch {
+        return false
+      }
+    })
+)
 
 export type OCCdMigrationTerminalScrollbackSnapshot = {
   tabId: string
@@ -35,13 +38,15 @@ export type OCCdMigrationTerminalScrollbackSnapshot = {
 }
 
 // Not strict: an older host must ignore optional fields a newer client adds.
-export const OCCdMigrationSnapshotChunkRequestSchema = z.object({
-  migrationId: OCCdMigrationIdentitySchema,
-  manifestSha256: OCCdMigrationDigestSchema,
-  ref: SnapshotRef,
-  offset: z.number().int().nonnegative().max(MAX_OCCD_MIGRATION_SCROLLBACK_TOTAL_BYTES),
-  bytesBase64: OCCdMigrationChunkBase64Schema
-})
+export const OCCdMigrationSnapshotChunkRequestSchema = lazyZodSchema(() =>
+  z.object({
+    migrationId: OCCdMigrationIdentitySchema,
+    manifestSha256: OCCdMigrationDigestSchema,
+    ref: SnapshotRef,
+    offset: z.number().int().nonnegative().max(MAX_OCCD_MIGRATION_SCROLLBACK_TOTAL_BYTES),
+    bytesBase64: OCCdMigrationChunkBase64Schema
+  })
+)
 
 export type OCCdMigrationSnapshotChunkRequest = z.infer<
   typeof OCCdMigrationSnapshotChunkRequestSchema

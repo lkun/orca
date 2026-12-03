@@ -1,0 +1,103 @@
+// What an OCC Cloud takes beyond the contract version, from its hello answer; this OCC sends those
+// only to a cloud that lists them.
+export const CONNECTOR_CLOUD_FEATURES = [
+  'review',
+  'workers',
+  'webhooks',
+  'triggers.inThread',
+  // `connector.act` (connector-action-contract.ts).
+  'actions',
+  // A rule's places and subject may be refs, and find takes `of` and marks exact matches.
+  'refs',
+  // A rule's `from` and `onOwnerMessage`.
+  'triggers.people',
+  // A bot's own Slack app in several workspaces; an older cloud refuses a second one.
+  'slack.teams',
+  // `connector.act` places, and a whole workspace (linear:<org>:workspace) as a rule's place.
+  'places',
+  // find's `search` (connector-action-contract.ts), on the sources whose find capability lists it.
+  'find.search',
+  // The set verb's `fields`, on the sources whose set capability is on.
+  'set',
+  // post's `title`, `fields` and `parent`: a new issue, on the sources whose post capability lists it.
+  'create',
+  // More bots than one hello lists go in pages its hello names; an older cloud takes the first page.
+  'bots.pages',
+  // reply's `stage` and `files`: a reply's words and several files as one post.
+  'reply.files',
+  // One chat owns a thread: the acts-for and unlinked events, and the chat_gone refusal.
+  'threads.owner',
+  // A rule's `fromOwner`: a GitHub pull request the owner opened starts it, and comes with its head.
+  'triggers.own',
+  // GitHub's newer events (GITHUB2_EVENT_KINDS in automation-event-triggers.ts) and a rule's `label`.
+  'triggers.github2',
+  // github.workflow_finished and a rule's `run` (WORKFLOW_EVENT_KINDS in automation-github-triggers.ts).
+  'triggers.workflows',
+  // github.ci_finished (CI_FINISHED_EVENT_KINDS in automation-github-triggers.ts).
+  'triggers.ci_finished',
+  // A rule's `exceptFrom` (except= on --on): never these people's events.
+  'triggers.except',
+  // A Linear rule's `project` (project= on --on), and find's `of: 'project'`.
+  'triggers.project',
+  // A file's bytes go straight between the CLI and the source: reply and attach stage an `upload`
+  // and post its `files`; read's `stream` answers a link to the bytes. No OCC size cap.
+  'files.direct',
+  // The owner's OCC-typed messages post into the chat's Slack thread (connector-slack-mirror-contract.ts).
+  'slack.mirror'
+] as const
+export type ConnectorCloudFeature = (typeof CONNECTOR_CLOUD_FEATURES)[number]
+
+/** The cloud reads a prompt's `raisedBy` and routes or masks it by it, so a bot link's prompts from
+ *  turns its conversation didn't ask for may go to it. Its own constant, as the cloud's contract
+ *  keeps it: without it this OCC sends those prompts nowhere. */
+export const CONNECTOR_CLOUD_PROMPTS_AUDIENCE_FEATURE = 'prompts.audience'
+
+/** The cloud marks a thread reply that @mentions the bot (`mentioned`), which is what brings back a
+ *  bot that left the thread; without it no bot leaves a thread on that cloud. */
+export const CONNECTOR_CLOUD_MENTIONED_FEATURE = 'sends.mentioned'
+
+/** The cloud takes a turn's answer up to maxLongAnswerBytes; without it this OCC keeps to
+ *  maxLastAssistantMessageBytes. Its own constant, as the cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_LONG_ANSWERS_FEATURE = 'answers.long'
+
+/** The cloud takes a post's `postAt` and has the source post it then. Its own constant, as the
+ *  cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_POST_SCHEDULE_FEATURE = 'post.schedule'
+
+/** The cloud takes the verbs for Slack's own surfaces (pin, canvas, list, scheduled). Its own
+ *  constant, as the cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_SLACK_TOOLS_FEATURE = 'slack.tools'
+
+/** The cloud takes a reply's `choices` and routes a press of one as its presser's message. Its own
+ *  constant, as the cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_REPLY_CHOICES_FEATURE = 'reply.choices'
+
+/** The cloud takes a reply's `card` and posts it to Slack. Its own constant, as the cloud's
+ *  contract keeps it. */
+export const CONNECTOR_CLOUD_REPLY_CARD_FEATURE = 'reply.card'
+
+/** The cloud takes the `activity` event and shows what a running turn is doing. Its own constant,
+ *  as the cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_TURN_ACTIVITY_FEATURE = 'turn.activity'
+
+/** The cloud keeps a bot's sharedWith, serves the shares routes and sends the share deliveries
+ *  (cloud/packages/connector-contract/src/share-messages.ts); this OCC lists it once it takes them.
+ *  Its own constant, as the cloud's contract keeps it. */
+export const CONNECTOR_CLOUD_BOT_SHARES_FEATURE = 'bots.shares'
+
+/** Listed by this OCC, which keeps a reply outbox, and by a cloud that takes its `reply` events
+ *  (design item 125). Its own constant, as the cloud's contract keeps it. */
+export const CONNECTOR_REPLIES_OUTBOX_FEATURE = 'replies.outbox'
+
+/** The cloud shows a usage-limit pause this OCC will resume (turn-ended `resumes`) as paused. Its
+ *  own constant, as the cloud's contract keeps it. */
+export const CONNECTOR_REPLIES_PAUSED_FEATURE = 'replies.paused'
+
+/** The cloud takes a reply's `stop_covered` outcome (a message a person's Stop took back with the
+ *  turn it stopped, told by that turn's own notice). Its own constant, as the cloud's contract keeps
+ *  it. */
+export const CONNECTOR_REPLIES_STOP_COVERED_FEATURE = 'replies.stopCovered'
+
+/** This OCC takes a send's `resume` (Resume on a failed turn's status). Its own constant, as the
+ *  cloud's contract keeps it. */
+export const CONNECTOR_RESUME_FEATURE = 'resume'

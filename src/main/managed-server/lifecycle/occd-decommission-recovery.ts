@@ -13,7 +13,7 @@ import {
   occdSlotDir,
   resolveOCCdSlotIdentity,
   type OCCdSlotOptions
-} from '../../ssh/occd-recovery-slot'
+} from '../activation/occd-recovery-slot'
 
 /** Only proven exit clears an interrupted decommission journal. */
 export async function reconcileOCCdDecommission(

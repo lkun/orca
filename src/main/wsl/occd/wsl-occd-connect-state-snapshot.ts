@@ -21,19 +21,19 @@ import {
 } from '../../managed-server/activation/occd-activation-transaction'
 import { execOCCdRemote } from '../../managed-server/install/occd-remote-runtime-control'
 import { probeInstallLockExistsCommand } from '../../managed-server/install/remote-install-lock-commands'
-import { OCCD_LOCK_FILE_NAME } from '../../occd/occd-instance-lock'
+import { OCCD_LOCK_FILE_NAME } from '../../occd/instance-lock/occd-instance-lock'
 import {
   parseWslGuestIdentity,
   wslGuestIdentityShellCommand,
   type WslGuestIdentity
 } from '../execution/wsl-guest-process-identity'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
 import {
   isWindowsRemoteHost,
   joinRemotePath,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
+} from '../../ssh/remote-host/ssh-remote-platform'
 
 // The record stores' own caps; a larger file reads as unreadable, as theirs does.
 const RECORD_MAX_BYTES = 64 * 1024

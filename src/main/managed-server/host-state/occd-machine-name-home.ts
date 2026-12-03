@@ -1,7 +1,7 @@
 // OCC_MACHINE_NAME separates hosts that share a home and a cloned machine-id (#32918).
 import { createHash } from 'node:crypto'
-import { OCC_MACHINE_NAME_ENV } from '../../../shared/occd-managed-launch-env'
-import type { RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { OCC_MACHINE_NAME_ENV } from '../../../shared/remote-runtime/serve-supervisor/occd-managed-launch-env'
+import type { RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import type { OCCdMachineHomeDecision } from './occd-machine-home'
 
 const MACHINE_NAME_PREFIX = `${OCC_MACHINE_NAME_ENV}=`

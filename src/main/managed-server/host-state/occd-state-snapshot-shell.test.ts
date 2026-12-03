@@ -19,7 +19,7 @@ import {
   restoreOCCdStateSnapshotCommand
 } from './occd-state-snapshot'
 import { posixProcessGroupCommand } from './occd-state-mutation-owner-record'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 
 const posix = getRemoteHostPlatform('linux-x64')
 

@@ -1,8 +1,8 @@
 import {
   MANAGED_HOOK_TIMEOUT_SECONDS,
   type HooksConfig
-} from '../../../agent-hooks/installer-utils'
-import { readHooksJson } from '../../../agent-hooks/hooks-json-read'
+} from '../../../agent-hooks/installation/configuration/hook-config-schema'
+import { readHooksJson } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import {
   readHookTrustEntries,
   type CodexEventLabel,
@@ -108,10 +108,14 @@ export function approvalsAtOCCEntries(
 }
 
 // Positional keys may hold removed user hooks' approvals; only recognize known OCC hashes.
-export function readKnownOCCHashes(home: CodexHookHome, command: string): CodexHookHashes[] {
+export function readKnownOCCHashes(
+  home: CodexHookHome,
+  command: string,
+  everyKnown: CodexHookHashes[] = readEveryKnownCodexHookHashes()
+): CodexHookHashes[] {
   return [
     computeOCCCodexHookHashes(command),
-    ...readEveryKnownCodexHookHashes(),
+    ...everyKnown,
     ...readLedgerOCCHashes(home.homePath, command, MANAGED_HOOK_TIMEOUT_SECONDS)
   ]
 }

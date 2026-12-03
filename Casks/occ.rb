@@ -8,7 +8,7 @@ cask "occ" do
   url "https://github.com/stablyai/occ/releases/download/v#{version}/occ-macos-#{arch}.dmg"
   name "OCC"
   desc "IDE for orchestrating AI coding agents across terminals and worktrees"
-  homepage "https://onocc.dev/"
+  homepage "https://occ.dev/"
 
   livecheck do
     url :url

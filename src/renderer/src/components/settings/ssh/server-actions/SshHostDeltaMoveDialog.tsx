@@ -1,8 +1,8 @@
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { OCCdDeltaMovePreview } from '../../../../../../shared/occd-managed-runtime'
-import type { SshTarget } from '../../../../../../shared/ssh-types'
-import type { ManagedOCCdPreloadApi } from '../../../../../../preload/api/managed-occd-api'
+import type { OCCdDeltaMovePreview } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import type { SshTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
+import type { ManagedOCCdPreloadApi } from '../../../../../../preload/api/runtime/managed-occd-api'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
@@ -155,7 +155,7 @@ export function SshHostDeltaMoveDialog({
             disabled={running || !preview || preview.added.length === 0 || blocked}
           >
             {running ? <Loader2 className="animate-spin" /> : null}
-            {t('auto.components.settings.deltaMove.confirm', 'Move the new projects')}
+            {t('auto.components.settings.deltaMove.confirm', 'Move new projects')}
           </Button>
         </DialogFooter>
       </DialogContent>

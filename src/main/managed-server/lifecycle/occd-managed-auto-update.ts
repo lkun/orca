@@ -3,19 +3,17 @@ import {
   type ManagedOCCdAutoUpdateSkip
 } from './occd-managed-update-decision'
 import { OCCdCrashLoopError } from './occd-managed-crash-loop'
-import { materializeOCCdArtifact } from '../../occd/occd-artifact-materializer'
+import { materializeOCCdArtifact } from '../../occd/artifact-slots/occd-artifact-materializer'
 import {
   OCCdArtifactsUnavailableError,
   OCCdHostUnsupportedError
-} from '../../occd/occd-host-unavailable'
+} from '../../occd/diagnostics/occd-host-unavailable'
 import { findIncompleteManagedOCCdMigration } from './occd-managed-migration-status'
 import { OCCD_ACTIVATION_FENCE_BUSY_CODE } from '../activation/occd-activation-fence-hold'
 import { resolveLinkedOCCdContext } from './occd-managed-runtime-context'
-import {
-  runManagedOCCdUpdate,
-  withManagedOCCdLifecycle
-} from '../../ssh/occd-runtime-maintenance'
-import type { OCCdUpdateDeferCode } from '../../ssh/occd-update-plan'
+import { runManagedOCCdUpdate } from './occd-runtime-maintenance'
+import { withManagedOCCdLifecycle } from './occd-managed-lifecycle'
+import type { OCCdUpdateDeferCode } from '../activation/occd-update-plan'
 import { readLocalFullVersion } from '../install/remote-versioned-install'
 
 export type ManagedOCCdAutoUpdateOutcome =
@@ -41,7 +39,7 @@ export function isWaitingOCCdUpdateDeferral(code: string): boolean {
   return WAITING_CODES.has(code)
 }
 
-export function autoUpdateManagedOCCdEnvironment(
+export async function autoUpdateManagedOCCdEnvironment(
   userDataPath: string,
   args: {
     environmentId: string
@@ -51,7 +49,7 @@ export function autoUpdateManagedOCCdEnvironment(
     onUpdating: () => void
   }
 ): Promise<ManagedOCCdAutoUpdateOutcome> {
-  return withManagedOCCdLifecycle(userDataPath, args.environmentId, async (managed) => {
+  return await withManagedOCCdLifecycle(userDataPath, args.environmentId, async (managed) => {
     // Restarting during migration would race cutover staging.
     if (findIncompleteManagedOCCdMigration(userDataPath, managed.environment.id)) {
       return { outcome: 'skipped', reason: 'migrating' }
@@ -128,8 +126,4 @@ export function bundledManagedOCCdVersion(target: OCCdTarget): Promise<string | 
     bundledVersions.set(target, version)
   }
   return version
-}
-
-export function resetBundledOCCdVersionsForTests(): void {
-  bundledVersions.clear()
 }

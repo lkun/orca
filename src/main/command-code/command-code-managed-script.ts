@@ -1,10 +1,12 @@
-import { posixCurlCommand } from '../agent-hooks/hook-post-command'
-import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installer-utils'
+import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import { OCC_AGENT_HOOKS_DISABLED_ENV } from '../../shared/agent-hook-listener/transport/agent-hook-suppression-env'
+import { buildPosixScrubSafeEnvRestoreLines } from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
+import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installation/commands/windows-agent-hook-post-command'
 import {
   buildPosixHookPayloadCapture,
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines
-} from '../agent-hooks/hook-stdin-contract'
+} from '../agent-hooks/installation/scripts/hook-stdin-contract'
 
 export type CommandCodeManagedScriptTarget = 'local' | 'posix'
 
@@ -15,6 +17,7 @@ export function buildCommandCodeManagedScript(
     return [
       '@echo off',
       'setlocal',
+      `if "%${OCC_AGENT_HOOKS_DISABLED_ENV}%"=="1" exit /b 0`,
       'if "%OCC_AGENT_HOOK_PORT%"=="" if defined OCC_AGENT_HOOK_ENDPOINT if exist "%OCC_AGENT_HOOK_ENDPOINT%" call "%OCC_AGENT_HOOK_ENDPOINT%" 2>nul',
       'if "%OCC_AGENT_HOOK_TOKEN%"=="" if not "%OCC_AGENT_HOOK_PORT%"=="" call :sourceEndpointByPort',
       ...buildWindowsHookEnvironmentGuardLines(),
@@ -41,19 +44,25 @@ export function buildCommandCodeManagedScript(
 
   return [
     '#!/bin/sh',
+    // Command Code strips TOKEN-named variables from hook env; pane identity survives.
+    ...buildPosixScrubSafeEnvRestoreLines(),
     ...buildPosixHookPayloadCapture(),
+    `if [ "\${${OCC_AGENT_HOOKS_DISABLED_ENV}:-}" = 1 ]; then exit 0; fi`,
     ...buildPosixHookSpoolLines('command-code'),
     '__occ_read_ancestor_var() {',
     '  __occ_name="$1"',
     '  __occ_pid="${PPID:-}"',
     '  while [ -n "$__occ_pid" ] && [ "$__occ_pid" != "0" ] && [ "$__occ_pid" != "1" ]; do',
-    '    __occ_value=""',
+    '    __occ_env=""',
     '    if [ -r "/proc/$__occ_pid/environ" ]; then',
-    '      __occ_value=$(tr "\\000" "\\n" < "/proc/$__occ_pid/environ" 2>/dev/null | sed -n "s/^${__occ_name}=//p" | head -n 1)',
+    '      __occ_env=$(tr "\\000" "\\n" < "/proc/$__occ_pid/environ" 2>/dev/null)',
     '    fi',
-    '    if [ -z "$__occ_value" ]; then',
-    '      __occ_value=$(ps eww -p "$__occ_pid" -o command= 2>/dev/null | tr " " "\\n" | sed -n "s/^${__occ_name}=//p" | head -n 1)',
+    '    if [ -z "$__occ_env" ]; then',
+    '      __occ_env=$(ps eww -p "$__occ_pid" -o command= 2>/dev/null | tr " " "\\n")',
     '    fi',
+    // A scrubbed hook may recover identity, but must never cross a background launch.
+    `    if printf '%s\\n' "$__occ_env" | grep -qx '${OCC_AGENT_HOOKS_DISABLED_ENV}=1'; then return 1; fi`,
+    '    __occ_value=$(printf "%s\\n" "$__occ_env" | sed -n "s/^${__occ_name}=//p" | head -n 1)',
     '    if [ -n "$__occ_value" ]; then',
     '      printf "%s\\n" "$__occ_value"',
     '      return 0',
@@ -62,22 +71,9 @@ export function buildCommandCodeManagedScript(
     '  done',
     '  return 1',
     '}',
-    '__occ_fill_from_ancestor() {',
-    '  __occ_name="$1"',
-    '  case "$__occ_name" in',
-    '    OCC_AGENT_HOOK_ENDPOINT) [ -z "${OCC_AGENT_HOOK_ENDPOINT:-}" ] || return 0 ;;',
-    '    OCC_AGENT_HOOK_PORT) [ -z "${OCC_AGENT_HOOK_PORT:-}" ] || return 0 ;;',
-    '    OCC_AGENT_HOOK_TOKEN) [ -z "${OCC_AGENT_HOOK_TOKEN:-}" ] || return 0 ;;',
-    '    OCC_AGENT_HOOK_ENV) [ -z "${OCC_AGENT_HOOK_ENV:-}" ] || return 0 ;;',
-    '    OCC_AGENT_HOOK_VERSION) [ -z "${OCC_AGENT_HOOK_VERSION:-}" ] || return 0 ;;',
-    '    OCC_PANE_KEY) [ -z "${OCC_PANE_KEY:-}" ] || return 0 ;;',
-    '    OCC_TAB_ID) [ -z "${OCC_TAB_ID:-}" ] || return 0 ;;',
-    '    OCC_WORKTREE_ID) [ -z "${OCC_WORKTREE_ID:-}" ] || return 0 ;;',
-    '    OCC_AGENT_LAUNCH_TOKEN) [ -z "${OCC_AGENT_LAUNCH_TOKEN:-}" ] || return 0 ;;',
-    '    *) return 0 ;;',
-    '  esac',
-    '  __occ_value=$(__occ_read_ancestor_var "$__occ_name") || return 0',
-    '  [ -n "$__occ_value" ] && export "$__occ_name=$__occ_value"',
+    '__occ_fill_token_from_ancestor() {',
+    '  __occ_value=$(__occ_read_ancestor_var OCC_AGENT_HOOK_TOKEN) || return 0',
+    '  [ -n "$__occ_value" ] && export "OCC_AGENT_HOOK_TOKEN=$__occ_value"',
     '}',
     '__occ_endpoint_value() {',
     '  __occ_endpoint_name="$1"',
@@ -98,10 +94,6 @@ export function buildCommandCodeManagedScript(
     '    [ -n "$__occ_endpoint_value" ] && export "$__occ_endpoint_name=$__occ_endpoint_value"',
     '  done',
     '}',
-    '# Recover pane/hook metadata from the parent TUI after Command Code sanitizes hook env.',
-    'for __occ_name in OCC_AGENT_HOOK_ENDPOINT OCC_AGENT_HOOK_PORT OCC_AGENT_HOOK_TOKEN OCC_AGENT_HOOK_ENV OCC_AGENT_HOOK_VERSION OCC_PANE_KEY OCC_TAB_ID OCC_WORKTREE_ID OCC_AGENT_LAUNCH_TOKEN; do',
-    '  __occ_fill_from_ancestor "$__occ_name"',
-    'done',
     'if [ -n "$OCC_AGENT_HOOK_ENDPOINT" ] && [ -r "$OCC_AGENT_HOOK_ENDPOINT" ]; then',
     '  __occ_fill_from_endpoint_file "$OCC_AGENT_HOOK_ENDPOINT"',
     'fi',
@@ -123,6 +115,10 @@ export function buildCommandCodeManagedScript(
     '      break',
     '    fi',
     '  done',
+    'fi',
+    // Last resort for hosts without an endpoint file: read only the token from the parent TUI.
+    'if [ -z "$OCC_AGENT_HOOK_TOKEN" ] && [ -n "$OCC_PANE_KEY" ] && [ -n "$OCC_AGENT_HOOK_PORT" ]; then',
+    '  __occ_fill_token_from_ancestor',
     'fi',
     'if [ -z "$OCC_AGENT_HOOK_PORT" ] || [ -z "$OCC_AGENT_HOOK_TOKEN" ] || [ -z "$OCC_PANE_KEY" ]; then',
     '  spool_hook_event',

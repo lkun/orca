@@ -12,7 +12,7 @@ on:
         default: false
       runner:
         type: string
-        default: blacksmith-8vcpu-ubuntu-2404
+        default: ubuntu-24.04
     outputs:
       supported:
         value: ${{ jobs.bundle.outputs.supported }}
@@ -92,7 +92,7 @@ jobs:
           OCC_CLI_BUILD_COMPILER: ${{ inputs.dev_build && 'tsrs' || 'bun' }}
           OCC_BUILD_IDENTITY: ${{ steps.identity.outputs.value }}
           OCC_RELEASE_JAVASCRIPT_BUILD_IDENTITY: ${{ inputs.dev_build && 'dev' || '' }}
-          OCC_DIAGNOSTICS_TOKEN_URL: https://www.onocc.dev/diagnostics/token
+          OCC_DIAGNOSTICS_TOKEN_URL: https://occ.dev/diagnostics/token
           OCC_POSTHOG_WRITE_KEY: ${{ !inputs.dev_build && secrets.OCC_POSTHOG_WRITE_KEY || '' }}
         run: |
           pnpm run "$JAVASCRIPT_BUILD_SCRIPT"

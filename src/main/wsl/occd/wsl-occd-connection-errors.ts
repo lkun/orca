@@ -1,6 +1,6 @@
 import type { WslRunningDistrosRead } from '../discovery/wsl-background-distro-gate'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
-import type { WslOCCdLaunch } from './wsl-occd-deploy'
+import type { WslOCCdLaunch } from './wsl-occd-launch-contract'
 import { confirmsRunning } from './wsl-occd-liveness-evidence'
 
 type WslOCCdDeferredLaunch = Extract<WslOCCdLaunch, { outcome: 'deferred' }>

@@ -6,9 +6,9 @@ import { createRequire } from 'node:module'
 import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runProcessSync } from '@occ/process-host'
-import { NODE_RUNTIME_ASSETS } from '../../../../src/shared/node-runtime-pin.ts'
+import { NODE_RUNTIME_ASSETS } from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
 import { sha256Of } from '../../occd-distribution/prebuilds/occd-prebuild-slot-contents.mjs'
-import { OCCD_WINDOWS_SECURITY_FILENAME } from '../../../../src/shared/occd-artifacts.ts'
+import { OCCD_WINDOWS_SECURITY_FILENAME } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 
 const { PE_MACHINE, describePeMachine, readPeMachine } = createRequire(import.meta.url)(
   './windows-pe-machine.cjs'

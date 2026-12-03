@@ -7,7 +7,7 @@ import {
 import { readOCCdActivationTransaction } from './occd-activation-transaction-store'
 import { occdActivationFenceLockDir } from './occd-activation-transaction'
 import { isRelayInstallLockStale } from '../install/remote-install-lock'
-import { findExitedOwnLockToken } from '../../ssh/occd-exited-own-lock'
+import { findExitedOwnLockToken } from './occd-exited-own-lock'
 import { occdRemoteBaseDir } from '../install/occd-remote-windows-node'
 
 export const OCCD_ACTIVATION_FENCE_BUSY_CODE = 'occd_activation_fence_busy'

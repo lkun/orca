@@ -1,9 +1,10 @@
 // Redirect detached candidate stdout to its version directory so readiness does not hold SSH open.
-import type { OCCdLaunchEnvEntry } from '../../ssh/occd-host-transport'
+import type { OCCdLaunchEnvEntry } from './occd-host-transport'
 import {
   OCCD_LAUNCHER_FILENAME,
   OCCD_SERVER_ENTRY_FILENAME
-} from '../../../shared/occd-artifacts'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { OCCD_STANDALONE_POSIX_EXECUTABLE } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-executable'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import {
   isWindowsRemoteHost,
@@ -11,9 +12,9 @@ import {
   remoteBasename,
   remoteDirname,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
-import { OCCD_WSL_HOST_ENV } from '../../ipc/wsl-guest-windows-drive-path'
+} from '../../ssh/remote-host/ssh-remote-platform'
+import { RELAY_REMOTE_DIR } from './remote-install-root'
+import { OCCD_WSL_HOST_ENV } from '../../../shared/remote-runtime/serve-supervisor/occd-server-launch-env'
 import {
   assertPosixOCCdHost as assertPosixHost,
   OCCD_LOG_FILENAME,
@@ -25,20 +26,24 @@ import {
   posixProcessAliveShellFunction,
   posixProcessArgsShellFunction
 } from './occd-remote-host-support'
+import {
+  posixSlotProcessScanShellFunction,
+  writeOCCdPidAtomicallyCommand
+} from './occd-remote-pid-marker'
 import type { ServeReadiness } from '../../server/serve-readiness'
 import { selectOCCdSlotRuntimeCommand } from './occd-remote-runtime'
-import { OCCD_STOP_REQUEST_FILENAME } from '../../../shared/occd-stop-request'
+import { OCCD_STOP_REQUEST_FILENAME } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 import { occdWindowsSlotOpCommand } from './occd-remote-windows-node'
 import {
   captureOCCdLaunchSshSessionCommand,
   recordsOCCdLaunchSshSession,
   writeOCCdLaunchSshSessionCommand
-} from '../../ssh/occd-launch-ssh-session'
+} from './occd-launch-ssh-session'
 import {
   OCCD_E2E_IDLE_TIMEOUT_ENV,
   readOCCdE2EIdleTimeoutMs
-} from '../../../shared/occd-idle-exit'
-import { OCCD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/occd-managed-launch-env'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-idle-exit'
+import { OCCD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/remote-runtime/serve-supervisor/occd-managed-launch-env'
 
 export type OCCdLaunchSpec = {
   remoteInstallDir: string
@@ -88,9 +93,12 @@ export function occdLaunchCommand(
   const log = quotePosixShell(OCCD_LOG_FILENAME)
   // PID writes run outside nohup’s backgrounded cd; reuse one absolute path to stay within command budgets.
   const pidFile = '"$occd_pid"'
-  // Liveness matches runtime argv against the absolute entry path.
+  // Liveness matches runtime argv against the absolute entry or standalone binary path.
   const entry = quotePosixShell(
     joinRemotePath(host, spec.remoteInstallDir, OCCD_LAUNCHER_FILENAME)
+  )
+  const standalone = quotePosixShell(
+    joinRemotePath(host, spec.remoteInstallDir, OCCD_STANDALONE_POSIX_EXECUTABLE)
   )
   const baseDir = remoteDirname(spec.remoteInstallDir.replace(/\/+$/u, ''), host)
   // Tighten only the managed root, never an unrelated custom-slot parent.
@@ -114,28 +122,31 @@ export function occdLaunchCommand(
     'occd_login_umask=$(umask);',
     // Pairing-token artifacts need umask 077 from creation; semicolon also covers the external PID write.
     'umask 077;',
+    // A failed write must not leave the previous run's PID to be judged instead (#51014). Not in the
+    // && chain: nohup backgrounds that whole chain, where this would race the PID write below.
+    `rm -f ${pidFile};`,
     // Tighten existing artifacts best-effort; umask cannot repair their modes.
     `{ chmod 700 ${privateDirs.map(quotePosixShell).join(' ')} 2>/dev/null || :; } &&`,
     `cd ${dir} &&`,
     `${selectOCCdSlotRuntimeCommand(host, spec.remoteInstallDir, spec.nodePath)} &&`,
+    `if [ -x ${standalone} ]; then occd_launch_entry=; occd_launch_v8_flags=; else occd_launch_entry=${entry}; occd_launch_v8_flags=${quotePosixShell(OCCD_RUNTIME_V8_FLAGS)}; fi &&`,
     // Truncate so relaunch cannot activate on the previous process’s readiness.
     `: > ${readiness} &&`,
     // Required: truncating redirects retain old file modes.
     `chmod 600 ${readiness} &&`,
     `{ chmod 600 ${pidFile} ${log} 2>/dev/null || :; } &&`,
     `rm -f ${quotePosixShell(OCCD_STOP_REQUEST_FILENAME)} &&`,
-    ...(detach === 'setsid' ? [`rm -f ${pidFile} &&`] : []),
     ...(detach === 'setsid'
-      ? setsidLaunchTail(entry, spec, readiness, log, pidFile, launchEnv, hostEnv)
+      ? setsidLaunchTail(spec, readiness, log, pidFile, launchEnv, hostEnv)
       : [
           // Open redirects under 077 before restoring daemon login umask.
           '{ umask "$occd_login_umask" &&',
           ...launchEnv,
           // exec keeps $! equal to runtime PID; in-place launcher loading also preserves older clients’ argv checks.
-          `exec nohup "$occd_runtime" $occd_runtime_flags ${OCCD_RUNTIME_V8_FLAGS} ${entry}`,
+          'exec nohup "$occd_runtime" $occd_runtime_flags $occd_launch_v8_flags ${occd_launch_entry:+"$occd_launch_entry"}',
           `--json --bind ${quotePosixShell(spec.bindHost)} --port ${String(spec.port)};`,
           `} > ${readiness} 2>> ${log} < /dev/null &`,
-          `echo $! > ${pidFile} &&`,
+          `${writeOCCdPidAtomicallyCommand('$!', '$occd_pid')} &&`,
           ...(recordSession
             ? [`${writeOCCdLaunchSshSessionCommand(host, spec.userDataDir)} &&`]
             : []),
@@ -146,7 +157,6 @@ export function occdLaunchCommand(
 
 /** setsid -f exits its parent, so the exec child records $$; BusyBox uses background setsid without -f. */
 function setsidLaunchTail(
-  entry: string,
   spec: OCCdLaunchSpec,
   readiness: string,
   log: string,
@@ -161,9 +171,9 @@ function setsidLaunchTail(
     ...hostEnv.map(launchEnvAssignment),
     'sh -c \'occd_detach() { if setsid -f true >/dev/null 2>&1; then setsid -f "$@"; ' +
       'else setsid "$@" & fi; }; occd_detach "$@"\' occd-detach',
-    `sh -c 'echo $$ > "$1" && umask "$2" && shift 2 && exec "$@"' occd-launch ${pidFile}`,
+    `sh -c '${writeOCCdPidAtomicallyCommand('$$', '$1')} && umask "$2" && shift 2 && exec "$@"' occd-launch ${pidFile}`,
     '"$occd_login_umask"',
-    `"$occd_runtime" $occd_runtime_flags ${OCCD_RUNTIME_V8_FLAGS} ${entry}`,
+    '"$occd_runtime" $occd_runtime_flags $occd_launch_v8_flags ${occd_launch_entry:+"$occd_launch_entry"}',
     `--json --bind ${quotePosixShell(spec.bindHost)} --port ${String(spec.port)}`,
     `> ${readiness} 2>> ${log} < /dev/null &&`,
     `occd_wait=0; while [ ! -s ${pidFile} ] && [ "$occd_wait" -lt ${OCCD_SETSID_PID_WAIT_TRIES} ];`,
@@ -218,20 +228,24 @@ export function occdLivenessProbeCommand(
   const server = quotePosixShell(
     joinRemotePath(host, remoteInstallDir, OCCD_SERVER_ENTRY_FILENAME)
   )
+  const standalone = quotePosixShell(
+    joinRemotePath(host, remoteInstallDir, OCCD_STANDALONE_POSIX_EXECUTABLE)
+  )
   return [
     posixProcessAliveShellFunction({ refuseUnverifiable: true }),
     posixProcessArgsShellFunction(),
     // PID reuse needs argv identity; absent ps leaves conservative liveness checks to decide.
-    `occd_launcher=${launcher}; occd_server=${server};`,
+    `occd_launcher=${launcher}; occd_server=${server}; occd_standalone=${standalone};`,
     // The probe's own shell, or the shell wrapping it, carries the slot paths in its argv; after a
     // restart either can hold the old PID. A shell elsewhere may be an older launcher's live parent.
     'occd_reused() { { [ "$1" = "$$" ] || [ "$1" = "$PPID" ]; } && return 0; ' +
       'args=$(occd_args "$1") && [ -n "$args" ] && ' +
-      'case "$args" in *"$occd_launcher"* | *"$occd_server"*) return 1;; *) return 0;; esac; };',
+      'case "$args" in *"$occd_launcher"* | *"$occd_server"* | *"$occd_standalone"*) return 1;; *) return 0;; esac; };',
+    posixSlotProcessScanShellFunction(),
     `pid=$(cat ${pidFile} 2>/dev/null);`,
     'case "$pid" in',
-    `"" ) if [ -e ${pidFile} ] || [ -e ${readiness} ]; then echo UNKNOWN; else echo ${OCCD_NEVER_LAUNCHED}; fi;;`,
-    '*[!0-9]* ) echo UNKNOWN;;',
+    `"" ) if [ -e ${pidFile} ] || [ -e ${readiness} ]; then occd_unnamed; else echo ${OCCD_NEVER_LAUNCHED}; fi;;`,
+    '*[!0-9]* ) occd_unnamed;;',
     '* ) if occd_reused "$pid"; then echo DEAD; elif occd_alive "$pid"; then echo LIVE; else echo DEAD; fi;;',
     'esac'
   ].join(' ')

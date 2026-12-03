@@ -1,4 +1,4 @@
-import { OCC_ORCHESTRATION_WAIT_COMMAND } from '../../occ-cli-invocations'
+import { OCC_ORCHESTRATION_WAIT_COMMAND } from '../../cli/occ-cli-invocations'
 import type {
   AgentChildWorkKind,
   AgentChildWorkMembership,
@@ -27,7 +27,7 @@ export function isAgentChildWorkKind(kind: AgentChildWorkKind): boolean {
   return kind === 'agent'
 }
 
-function isAgentChildWork(child: AgentChildWorkLivenessCandidate): boolean {
+export function isAgentChildWork(child: AgentChildWorkLivenessCandidate): boolean {
   return (
     isAgentChildWorkKind(child.kind) || child.operation?.input === OCC_ORCHESTRATION_WAIT_COMMAND
   )

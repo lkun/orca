@@ -7,22 +7,28 @@ import {
   OCCD_NODE_RUNTIME_POSIX_EXECUTABLE,
   OCCD_RUNTIMES_DIRNAME,
   occdBunRuntimeFilename
-} from '../../../shared/occd-artifacts'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { OCCD_STANDALONE_POSIX_EXECUTABLE } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-executable'
 import { assertPosixOCCdHost } from './occd-remote-host-support'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 
 // Assign the long slot path once to reduce command size on the wire.
 function assignOCCdSlot(directory: string): string {
   return `occd_slot=${quotePosixShell(directory.replace(/\/+$/, ''))}; `
 }
 
-// Rollback must still accept legacy single-entry slots.
+// Rollback must still accept legacy single-entry slots; standalone binaries need no script entry.
 export function selectOCCdSlotEntryCommand(host: RemoteHostPlatform, directory: string): string {
   assertPosixOCCdHost(host)
+  const standalone = `"$occd_slot"/${quotePosixShell(OCCD_STANDALONE_POSIX_EXECUTABLE)}`
   const server = `"$occd_slot"/${quotePosixShell(OCCD_SERVER_ENTRY_FILENAME)}`
   const launcher = `"$occd_slot"/${quotePosixShell(OCCD_LAUNCHER_FILENAME)}`
-  return `${assignOCCdSlot(directory)}if [ -f ${server} ]; then occd_entry=${server}; else occd_entry=${launcher}; fi`
+  return (
+    `${assignOCCdSlot(directory)}` +
+    `if [ -x ${standalone} ]; then occd_entry=; ` +
+    `elif [ -f ${server} ]; then occd_entry=${server}; else occd_entry=${launcher}; fi`
+  )
 }
 
 /** Set $occd_runtime or exit 78; callers decide what an absent marker means. */
@@ -55,6 +61,9 @@ export function selectOCCdSlotRuntimeCommand(
   legacyNodePath: string
 ): string {
   assertPosixOCCdHost(host)
+  const standalone = quotePosixShell(
+    joinRemotePath(host, directory, OCCD_STANDALONE_POSIX_EXECUTABLE)
+  )
   const nodeMarker = quotePosixShell(
     joinRemotePath(host, directory, OCCD_NODE_RUNTIME_MARKER_FILENAME)
   )
@@ -62,7 +71,8 @@ export function selectOCCdSlotRuntimeCommand(
   const target = quotePosixShell(joinRemotePath(host, directory, OCCD_BUILD_TARGET_FILENAME))
   return (
     // One compound command: launch chains it with && after cd.
-    `if [ -e ${nodeMarker} ]; then ${occdNodeSlotRuntimeCommand(host, directory)}` +
+    `if [ -x ${standalone} ]; then occd_runtime=${standalone}; occd_runtime_flags=; ` +
+    `elif [ -e ${nodeMarker} ]; then ${occdNodeSlotRuntimeCommand(host, directory)}` +
     `occd_runtime_flags=${quotePosixShell(OCCD_PINNED_NODE_FLAGS)}; ` +
     `elif [ -e ${target} ] || [ -e ${runtime} ]; then ` +
     `[ -x ${runtime} ] || exit 78; occd_runtime=${runtime}; occd_runtime_flags=; ` +

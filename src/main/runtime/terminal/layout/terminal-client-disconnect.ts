@@ -1,5 +1,5 @@
 import { OCCRuntimeWithHasRecentTerminalOutputPath } from '../output/terminal-output-path'
-import type { RuntimeTerminalDriverState as DriverState } from '../../../../shared/runtime-session-contracts'
+import type { RuntimeTerminalDriverState } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeFileCommandSurface } from '../../construction/runtime-file-command-surface'
 
 export abstract class OCCRuntimeWithOnClientDisconnected extends OCCRuntimeWithHasRecentTerminalOutputPath {
@@ -7,7 +7,7 @@ export abstract class OCCRuntimeWithOnClientDisconnected extends OCCRuntimeWithH
   protected abstract pickMostRecentActor(
     inner: Map<string, { clientId: string; lastActedAt: number }>
   ): { clientId: string; lastActedAt: number } | null
-  protected abstract setDriver(ptyId: string, next: DriverState): void
+  protected abstract setDriver(ptyId: string, next: RuntimeTerminalDriverState): void
   abstract applyRemoteDesktopLayout(ptyId: string): Promise<boolean>
   protected abstract getAutoRestoreFitMs(): number | null
 

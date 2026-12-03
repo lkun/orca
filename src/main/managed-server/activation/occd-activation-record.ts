@@ -1,5 +1,9 @@
 // Keep activation identity, rollback target and state snapshot outside version directories so GC cannot erase recovery metadata.
-import { remoteInstallDirName, OCCD_INSTALL_MODEL } from '../install/remote-install-model'
+import {
+  remoteInstallDirName,
+  remoteInstallVersionDirRegex,
+  OCCD_INSTALL_MODEL
+} from '../install/remote-install-model'
 
 export const OCCD_ACTIVATION_FILENAME = 'occd-active.json'
 export const OCCD_ACTIVATION_SCHEMA_VERSION = 1
@@ -28,7 +32,11 @@ export type OCCdActivationRecord = {
   previousAppVersion?: string
   /** Explicit rollback suppresses reconnect auto-reactivation of this build. */
   rolledBackFrom?: string
+  /** The base tarball a first standalone cutover replaced; `previous` is null for it. */
+  previousBase?: OCCdBaseIdentity
 }
+
+export type OCCdBaseIdentity = { occdVersion: string; buildHash: string }
 
 export function emptyOCCdActivationRecord(): OCCdActivationRecord {
   return {
@@ -87,9 +95,40 @@ export function parseOCCdActivationRecord(raw: string | null): OCCdActivationRea
         : {}),
       ...(typeof record.rolledBackFrom === 'string'
         ? { rolledBackFrom: record.rolledBackFrom }
-        : {})
+        : {}),
+      ...parsePreviousBase(record.previousBase)
     }
   }
+}
+
+function parsePreviousBase(value: unknown): Pick<OCCdActivationRecord, 'previousBase'> {
+  if (typeof value !== 'object' || value === null) {
+    return {}
+  }
+  const { occdVersion, buildHash }: Partial<Record<keyof OCCdBaseIdentity, unknown>> = value
+  return typeof occdVersion === 'string' && typeof buildHash === 'string'
+    ? { previousBase: { occdVersion, buildHash } }
+    : {}
+}
+
+/** Boot reads the record strictly: a blank file or an `active` that is neither a version nor null is damage, never "nothing active". */
+export function parseOCCdActivationRecordStrict(raw: string): OCCdActivationReadResult {
+  if (raw.trim() === '') {
+    return { state: 'unreadable', reason: 'activation record is empty' }
+  }
+  const parsed = parseOCCdActivationRecord(raw)
+  if (parsed.state !== 'ok') {
+    return parsed
+  }
+  const written: { active?: unknown } = JSON.parse(raw)
+  const { active } = written
+  return active === null ||
+    (typeof active === 'string' &&
+      remoteInstallVersionDirRegex(OCCD_INSTALL_MODEL).test(
+        remoteInstallDirName(OCCD_INSTALL_MODEL, active)
+      ))
+    ? parsed
+    : { state: 'unreadable', reason: 'activation record `active` is neither a version nor null' }
 }
 
 function parseSnapshot(value: unknown): OCCdStateSnapshot | null {
@@ -115,6 +154,7 @@ export function coreOCCdActivationRecord(record: OCCdActivationRecord): OCCdActi
     activeAppVersion: _app,
     previousAppVersion: _prev,
     rolledBackFrom: _held,
+    previousBase: _base,
     ...core
   } = record
   return core

@@ -4,7 +4,7 @@ import {
   isWindowsRemoteHost,
   joinRemotePath,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
+} from '../../ssh/remote-host/ssh-remote-platform'
 import {
   OCCD_READINESS_FILENAME,
   OCCD_PID_FILENAME,
@@ -13,7 +13,7 @@ import {
 import {
   OCCD_STOP_REQUEST_FILENAME,
   OCCD_STOP_REQUESTS_CAPABILITY
-} from '../../../shared/occd-stop-request'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 import { selectOCCdSlotRuntimeCommand } from './occd-remote-runtime'
 import { occdWindowsSlotOpCommand } from './occd-remote-windows-node'
 

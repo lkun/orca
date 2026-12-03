@@ -1,4 +1,4 @@
-import type { TransferOCCProfileProjectArgs } from '../../../shared/occ-profiles'
+import type { TransferOCCProfileProjectArgs } from '../../../shared/occ-profiles/occ-profiles'
 
 export function transferProjectArgsFromUnknown(args: unknown): TransferOCCProfileProjectArgs {
   if (

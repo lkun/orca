@@ -1,10 +1,10 @@
 /** Adopt serving unrecorded occd under the activation fence only when lock, readiness and installed build identify the same process. Never kill it without census; launching another loses the instance lock. Normal update admission handles version changes. */
+import { OCCD_LOCK_FILE_NAME } from '../../occd/instance-lock/occd-instance-lock'
 import {
-  OCCD_LOCK_FILE_NAME,
   parseOCCdInstanceLockRecord,
   type OCCdLockRecord
-} from '../../occd/occd-instance-lock'
-import { compareOCCdProcessIdentity } from '../../occd/occd-process-start-time'
+} from '../../occd/instance-lock/occd-instance-lock-record'
+import { compareOCCdProcessIdentity } from '../../occd/instance-lock/occd-process-start-time'
 import type { OCCdActivationRecord } from '../../managed-server/activation/occd-activation-record'
 import {
   readOCCdActivationRecord,
@@ -19,7 +19,7 @@ import {
   occdSlotDir,
   resolveOCCdSlotIdentity,
   type OCCdSlotOptions
-} from '../../ssh/occd-recovery-slot'
+} from '../../managed-server/activation/occd-recovery-slot'
 import { OCCD_PID_FILENAME } from '../../managed-server/install/occd-remote-host-support'
 import {
   parseOCCdReadinessWaitOutput,
@@ -33,7 +33,7 @@ import {
   remoteInstallVersionDirRegex
 } from '../../managed-server/install/remote-install-model'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { joinRemotePath } from '../../ssh/ssh-remote-platform'
+import { joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   readWslGuestIdentity,
   wslGuestOCCdIncarnation,

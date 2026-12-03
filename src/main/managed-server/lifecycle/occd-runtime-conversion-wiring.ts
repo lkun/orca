@@ -4,30 +4,35 @@ import {
   type KnownRuntimeEnvironment
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { disconnectRegisteredSshTarget } from '../../ipc/ssh/ssh-session-teardown'
-import type { OCCdMigrationDestinationCatalog } from '../../ssh/occd-migration-cutover-coordinator'
+import type { OCCdMigrationDestinationCatalog } from '../migration/cutover/occd-migration-cutover-coordinator'
 import {
   abortRemoteOCCdMigrationCatalog,
   commitRemoteOCCdMigrationCatalog,
-  listRemoteOCCdRepositories,
   readRemoteOCCdMigrationCatalogState,
+  stageRemoteOCCdMigrationCatalog
+} from '../migration/catalog/occd-migration-catalog-client'
+import {
+  listRemoteOCCdRepositories,
+  type OCCdServerRepository
+} from '../migration/linking/occd-server-repositories'
+import {
   stageRemoteOCCdMigrationBlobChunk,
-  stageRemoteOCCdMigrationCatalog,
   stageRemoteOCCdMigrationSnapshotChunk
-} from '../../ssh/occd-migration-catalog-client'
-import { readRemoteOCCdMigrationCapabilities } from '../../ssh/occd-migration-capabilities-client'
-import { abortRemoteOCCdMigrationCatalogByReference } from '../../ssh/occd-migration-catalog-reference-client'
+} from '../migration/transfers/occd-migration-chunk-client'
+import { readRemoteOCCdMigrationCapabilities } from '../migration/catalog/occd-migration-capabilities-client'
+import { abortRemoteOCCdMigrationCatalogByReference } from '../migration/catalog/occd-migration-catalog-reference-client'
 import {
   enableRemoteOCCdAutomation,
   type EnableServerAutomation
-} from '../../ssh/occd-migration-moved-automations'
-import { censusHostRelayTerminalsFor } from '../../ssh/legacy-relay/ssh-host-relay-census-for-target'
-import { isBridgeableLease } from '../../ssh/legacy-relay/legacy-relay-bridge-leases'
+} from '../../persistence/migrating-occd-catalog/retained-source/occd-migration-moved-automations'
+import { censusHostRelayTerminalsFor } from '../../ssh/legacy-relay/endpoints/ssh-host-relay-census-for-target'
+import { isBridgeableLease } from '../../ssh/legacy-relay/bridge/legacy-relay-bridge-leases'
 import type { OCCdManagedConversionArgs } from './occd-runtime-conversion'
-import type { OCCdServerRepository } from '../../ssh/occd-migration-repository-link'
+
 import {
   listRemoteOCCdFolderCatalog,
   type OCCdServerFolderCatalog
-} from '../../ssh/occd-server-folder-workspaces'
+} from '../migration/linking/occd-server-folder-workspaces'
 
 export function occdMigrationDestinationFor(
   environment: KnownRuntimeEnvironment

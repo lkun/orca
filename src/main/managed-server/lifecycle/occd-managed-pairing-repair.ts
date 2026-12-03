@@ -1,7 +1,7 @@
 // Repair over trusted host access, but accept only offers matching the desktop's pinned server key.
 import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing'
-import { errorMessage } from '../../../shared/error-message'
-import { getManagedOCCdFenceEnvironmentId } from '../../../shared/managed-occd-ssh-owner'
+import { errorMessage } from '../../../shared/errors/error-message'
+import { getManagedOCCdFenceEnvironmentId } from '../../../shared/remote-runtime/ssh/managed-occd-ssh-owner'
 import { refreshManagedOCCdPairing } from '../../../shared/remote-runtime/host-store/runtime-environment-managed-occd-store'
 import { assertRuntimeEnvironmentNotReconciling } from '../../../shared/remote-runtime/host-catalog/runtime-environment-reconciliation-record'
 import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
@@ -11,8 +11,8 @@ import {
   type KnownRuntimeEnvironment
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { ServeReadiness } from '../../server/serve-readiness'
-import type { OCCdHostTarget, OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { tunneledOCCdPairingCode } from '../../ssh/occd-tunneled-pairing'
+import type { OCCdHostTarget, OCCdHostTransport } from '../install/occd-host-transport'
+import { tunneledOCCdPairingCode } from './occd-tunneled-pairing'
 import {
   getSshConnectionManager,
   getSshTargetRegistryStore
@@ -34,12 +34,20 @@ type ManagedOCCdHostAccess = { target: OCCdHostTarget; connection: OCCdHostTrans
 export type ManagedOCCdPairingRepairDeps<
   Access extends ManagedOCCdHostAccess = ManagedOCCdHostAccess
 > = {
-  resolve: (environmentId: string) => KnownRuntimeEnvironment
+  resolve: (environmentId: string) => KnownRuntimeEnvironment | Promise<KnownRuntimeEnvironment>
   connect: (environment: KnownRuntimeEnvironment) => Promise<Access>
   readReadiness: (input: Access) => Promise<ServeReadiness | null>
   /** Override ports for bridges; SSH uses deployment ports by default. */
-  ports?: (environment: KnownRuntimeEnvironment) => { localPort: number; remotePort: number } | null
-  refresh: (environmentId: string, pairingCode: string) => KnownRuntimeEnvironment
+  ports?: (
+    environment: KnownRuntimeEnvironment
+  ) =>
+    | { localPort: number; remotePort: number }
+    | null
+    | Promise<{ localPort: number; remotePort: number } | null>
+  refresh: (
+    environmentId: string,
+    pairingCode: string
+  ) => KnownRuntimeEnvironment | Promise<KnownRuntimeEnvironment>
   /** Retire transports using the refused token once per repair. */
   repaired: (environmentId: string) => void | Promise<void>
   now: () => number
@@ -49,11 +57,11 @@ export function liveManagedOCCdPairingRepairDeps(
   userDataPath: string
 ): ManagedOCCdPairingRepairDeps {
   return {
-    resolve: (environmentId) => resolveEnvironment(userDataPath, environmentId),
+    resolve: async (environmentId) => await resolveEnvironment(userDataPath, environmentId),
     connect: connectManagedOCCdHost,
     readReadiness: readActiveManagedOCCdReadiness,
-    refresh: (environmentId, pairingCode) =>
-      refreshManagedOCCdPairing(userDataPath, environmentId, pairingCode),
+    refresh: async (environmentId, pairingCode) =>
+      await refreshManagedOCCdPairing(userDataPath, environmentId, pairingCode),
     repaired: notifyManagedOCCdPairingRepaired,
     now: Date.now
   }
@@ -149,7 +157,7 @@ export class ManagedOCCdPairingRepairs<
     environmentId: string,
     refusedRevision: number
   ): Promise<KnownRuntimeEnvironment> {
-    const environment = this.deps.resolve(environmentId)
+    const environment = await this.deps.resolve(environmentId)
     if (pairingRevisionOf(environment) !== refusedRevision) {
       return environment
     }
@@ -164,14 +172,14 @@ export class ManagedOCCdPairingRepairs<
       throw fail(capSpentError(recent.length))
     }
     assertRuntimeEnvironmentNotReconciling(environment)
-    const deployment = (this.deps.ports ?? getOCCdSshDeployment)(environment)
+    const deployment = await (this.deps.ports ?? getOCCdSshDeployment)(environment)
     if (!deployment) {
       throw new OCCdManagedPairingRepairFailedError('this server has no managed deployment')
     }
     // Losing host contact proves nothing about pairing; count only completed reads.
     const readiness = await this.deps.readReadiness(await this.deps.connect(environment))
     // Updates may store new pairings during SSH reads; recheck before synchronous validation/write.
-    const current = this.deps.resolve(environmentId)
+    const current = await this.deps.resolve(environmentId)
     if (pairingRevisionOf(current) !== refusedRevision) {
       return current
     }
@@ -187,7 +195,9 @@ export class ManagedOCCdPairingRepairs<
       throw fail(
         OCCdManagedIdentityError.foreignPort(
           deployment.remotePort,
-          "the host's server now publishes a different host key than the one this desktop pinned"
+          "the host's server now publishes a different host key than the one this desktop pinned",
+          // Only a readable, different key is proof; an unparseable offer may be half written.
+          Boolean(offer)
         )
       )
     }
@@ -200,7 +210,7 @@ export class ManagedOCCdPairingRepairs<
     }
     let repaired: KnownRuntimeEnvironment
     try {
-      repaired = this.deps.refresh(environmentId, pairingCode)
+      repaired = await this.deps.refresh(environmentId, pairingCode)
     } catch (error) {
       throw fail(new OCCdManagedPairingRepairFailedError(errorMessage(error)))
     }

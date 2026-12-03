@@ -4,9 +4,9 @@ import {
   NODE_RUNTIME_PIN,
   NODE_RUNTIME_WINDOWS_MINIMUM_BUILD,
   nodeRuntimeExecutablePath
-} from '../../../shared/node-runtime-pin'
-import type { NodeRuntimeTarget } from '../../../shared/node-runtime-pin'
-import { OCCD_NODE_RUNTIME_WINDOWS_EXECUTABLE } from '../../../shared/occd-artifacts'
+} from '../../../shared/node-runtime/node-runtime-pin'
+import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
+import { OCCD_NODE_RUNTIME_WINDOWS_EXECUTABLE } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import {
   REMOTE_NODE_RUNTIME_EXIT_PREFIX,
   REMOTE_NODE_RUNTIME_MISSING,
@@ -16,9 +16,9 @@ import {
   REMOTE_NODE_RUNTIME_SELFTEST_FAILED,
   REMOTE_NODE_RUNTIME_VERIFIED_MARKER,
   REMOTE_WINDOWS_BUILD_UNSUPPORTED
-} from '../../ssh/occd-remote-node-runtime-report'
-import { powerShellCommand } from '../../ssh/ssh-remote-powershell'
-import { quotePowerShellLiteral as powerShellLiteral } from '../../../shared/powershell-native-argument'
+} from './occd-remote-node-runtime-report'
+import { powerShellCommand } from '../../ssh/remote-exec/ssh-remote-powershell'
+import { quotePowerShellLiteral as powerShellLiteral } from '../../../shared/shell/launch/powershell-native-argument'
 
 function windowsPath(...segments: string[]): string {
   return segments

@@ -1,7 +1,7 @@
 // Resume journaled migrations after lost contact; source rows stay authoritative until proven commit.
 // Retain source rows afterwards for downgrade compatibility.
 import { randomUUID } from 'node:crypto'
-import type { OCCdManagedConversionResult } from '../../../shared/occd-managed-runtime'
+import type { OCCdManagedConversionResult } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import type { OCCdMigrationSourceCutover } from '../../../shared/occd-migration/occd-migration-source-cutover'
 import { recordManagedOCCdMigration } from '../../../shared/remote-runtime/host-store/runtime-environment-managed-occd-store'
 import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
@@ -17,33 +17,33 @@ import { ensureOCCdManagedTunnel } from './occd-managed-tunnel'
 import {
   commitOCCdMigrationDestination,
   type OCCdMigrationDestinationCatalog
-} from '../../ssh/occd-migration-cutover-coordinator'
+} from '../migration/cutover/occd-migration-cutover-coordinator'
 import {
   findOCCdMigrationSourceCutoverForTarget,
   removeOCCdMigrationJournalsForDestination
-} from '../../ssh/occd-migration-cutover-journal'
-import type { SshTarget } from '../../../shared/ssh-types'
-import type { CensusHostRelayTerminals } from '../../ssh/occd-migration-terminal-gate'
+} from '../../persistence/migrating-occd-catalog/cutover-journals/occd-migration-cutover-journal'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
+import type { CensusHostRelayTerminals } from '../../ssh/migration-source/occd-migration-terminal-gate'
 import { createManagedOCCdEnvironment } from './occd-runtime-deployment'
-import { createSshRelayMigrationSource } from '../../ssh/occd-migration-ssh-relay-source'
+import { createSshRelayMigrationSource } from '../../ssh/migration-source/occd-migration-ssh-relay-source'
 import {
   leaveBehindClearsOCCdMigrationBlockers,
   onlyLeavableOCCdMigrationBlockers
 } from '../../ssh/targets/ssh-target-occd-preflight'
-import { OCCD_MIGRATION_LEAVE_BEHIND_TERMINALS_REASON } from '../../ssh/occd-migration-source-fence'
-import type { OCCdMigrationPaneLeasePredicate } from '../../ssh/occd-migration-bridged-panes'
-import { retainOCCdMigrationSource } from '../../ssh/occd-migration-source-retention'
+import { OCCD_MIGRATION_LEAVE_BEHIND_TERMINALS_REASON } from '../../ssh/migration-source/occd-migration-source-fence'
+import type { OCCdMigrationPaneLeasePredicate } from '../../ssh/migration-source/occd-migration-bridged-panes'
+import { retainOCCdMigrationSource } from '../../persistence/migrating-occd-catalog/retained-source/occd-migration-source-retention'
 import {
   enableMovedOCCdAutomations,
   type EnableServerAutomation
-} from '../../ssh/occd-migration-moved-automations'
+} from '../../persistence/migrating-occd-catalog/retained-source/occd-migration-moved-automations'
 import {
   linkedOCCdMigrationCutoverPort,
   linkedOCCdMigrationProjects,
-  linkServerHeldRepositories,
-  type OCCdServerRepository
-} from '../../ssh/occd-migration-repository-link'
-import type { OCCdServerFolderCatalog } from '../../ssh/occd-server-folder-workspaces'
+  linkServerHeldRepositories
+} from '../migration/linking/occd-migration-repository-link'
+import type { OCCdServerRepository } from '../migration/linking/occd-server-repositories'
+import type { OCCdServerFolderCatalog } from '../migration/linking/occd-server-folder-workspaces'
 
 export type OCCdManagedConversionArgs = {
   sshTargetId: string
@@ -81,14 +81,14 @@ export async function convertSshTargetToManagedOCCd(
   if (deployed.outcome === 'deferred') {
     return deployed // Retain fence and journal for a later resume.
   }
-  const environment = listEnvironments(userDataPath).find(
+  const environment = (await listEnvironments(userDataPath)).find(
     (entry) => entry.id === fenced.destinationEnvironmentId
   )
   if (!environment || !environmentMatchesManagedOCCdCutover(environment, fenced)) {
     throw new Error('occd_migration_destination_environment_mismatch')
   }
   // Record before commit so crashes cannot allow rollback across migrated state.
-  recordManagedOCCdMigration(
+  await recordManagedOCCdMigration(
     userDataPath,
     environment.id,
     (args.now ?? (() => new Date()))().toISOString()
@@ -186,14 +186,14 @@ async function fenceOrResume(
     return existing.cutover
   }
   const stale = existing.state === 'stale-journal' ? existing.cutover : null
-  if (stale && !isRegistered(userDataPath, stale.destinationEnvironmentId)) {
+  if (stale && !(await isRegistered(userDataPath, stale.destinationEnvironmentId))) {
     removeOCCdMigrationJournalsForDestination(
       userDataPath,
       target.id,
       stale.destinationEnvironmentId
     )
   }
-  const converted = listEnvironments(userDataPath).some(
+  const converted = (await listEnvironments(userDataPath)).some(
     (environment) => getOCCdSshDeployment(environment)?.sshTargetId === target.id
   )
   if (converted) {
@@ -269,8 +269,10 @@ function requireJournaledCutover(
   return journaled
 }
 
-function isRegistered(userDataPath: string, environmentId: string): boolean {
-  return listEnvironments(userDataPath).some((environment) => environment.id === environmentId)
+async function isRegistered(userDataPath: string, environmentId: string): Promise<boolean> {
+  return (await listEnvironments(userDataPath)).some(
+    (environment) => environment.id === environmentId
+  )
 }
 
 function refuse(

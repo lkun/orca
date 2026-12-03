@@ -1,4 +1,4 @@
-import type { OCCdTerminalCensus } from '../../../shared/occd-terminal-census'
+import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { OCCdRollbackResult } from '../install/occd-remote-rollback'
 
 export function rollbackRecountRefusal(census: OCCdTerminalCensus): OCCdRollbackResult | null {

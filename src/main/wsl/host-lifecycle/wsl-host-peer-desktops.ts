@@ -1,10 +1,11 @@
 /** R39: a WSL host's server lives in the Linux login's ~/.occ, so another OCC on this computer may share it. */
 import { z } from 'zod'
-import { OCCD_PEER_DESKTOPS_RUNTIME_CAPABILITY } from '../../../shared/occd-runtime-capabilities'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { OCCD_PEER_DESKTOPS_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/occd-runtime-capabilities'
 import {
   OCCD_PEER_DESKTOPS_METHOD,
   OCCdPeerDesktopsResultSchema
-} from '../../../shared/occd-peer-desktops-contract'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-peer-desktops-contract'
 import { wslHostClientInstanceId } from './wsl-host-client-instance'
 
 export type WslHostPeerDesktops =
@@ -13,7 +14,9 @@ export type WslHostPeerDesktops =
   /** An older server can't say: Remove keeps today's teardown. */
   | { kind: 'unsupported' }
 
-const StatusCapabilitiesSchema = z.looseObject({ capabilities: z.array(z.string()).optional() })
+const StatusCapabilitiesSchema = lazyZodSchema(() =>
+  z.looseObject({ capabilities: z.array(z.string()).optional() })
+)
 
 /**
  * Another OCC counts only while its control socket is open on the server right now; a closed one

@@ -8,7 +8,7 @@ import type {
   SwitchOCCProfileResult,
   TransferOCCProfileProjectArgs,
   TransferOCCProfileProjectResult
-} from '../../../../../shared/occ-profiles'
+} from '../../../../../shared/occ-profiles/occ-profiles'
 import type { AppState } from '../../types'
 import {
   createOCCProfilesAuthActions,

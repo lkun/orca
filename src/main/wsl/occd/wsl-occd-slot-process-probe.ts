@@ -6,8 +6,8 @@ import {
   execCommand,
   isUnconfirmedSshCommandTermination
 } from '../../ssh/remote-exec/remote-exec-command'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
+import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
+import type { OCCdSlotOptions } from '../../managed-server/activation/occd-recovery-slot'
 
 // Every shell running this probe carries it in argv, so the probe never counts itself.
 const PROBE_MARKER = '__OCC_SLOT_PROCESS_PROBE__'

@@ -28,7 +28,10 @@ the validation required before rolling out the updated images and host pins.
 - `apps/push` and `packages/push-contract`: the mobile push gateway that holds
   the APNs key and sends to phones through APNs and FCM, and its wire contract.
   Deployment and operations are owned by the private `stablyai/occ-cloud` repository.
-- `packages/connector-contract`: the connector wire contract (experimental).
+- `packages/connector-contract`: the wire contract between OCC and the
+  connector service, which receives Slack, Linear and GitHub events for signed-in
+  OCCs. The hosted service is run by OCC and is not in this repository; OCC
+  talks to it only through this contract.
 
 ## Mobile push gateway
 

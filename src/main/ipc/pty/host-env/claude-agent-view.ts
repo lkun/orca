@@ -3,12 +3,12 @@ import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-a
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import type { BuildPtyHostEnvOptions } from './types'
 
-export function applyClaudeAgentViewEnv(
+/** Drop an inherited OCC plugin path (named by `markerKey`) so a nested OCC's panes don't load another OCC's plugin. */
+export function stripInheritedClaudePluginDir(
   env: Record<string, string>,
-  opts: BuildPtyHostEnvOptions
+  markerKey: string
 ): void {
-  const previous =
-    env.OCC_CLAUDE_AGENT_VIEW_PLUGIN_DIR ?? process.env.OCC_CLAUDE_AGENT_VIEW_PLUGIN_DIR
+  const previous = env[markerKey] ?? process.env[markerKey]
   if (previous) {
     const paths = env.CLAUDE_CODE_PLUGIN_DIRS ?? process.env.CLAUDE_CODE_PLUGIN_DIRS
     if (paths?.split(delimiter).includes(previous)) {
@@ -17,6 +17,13 @@ export function applyClaudeAgentViewEnv(
       env.CLAUDE_CODE_PLUGIN_DIRS = remaining.join(delimiter)
     }
   }
+}
+
+export function applyClaudeAgentViewEnv(
+  env: Record<string, string>,
+  opts: BuildPtyHostEnvOptions
+): void {
+  stripInheritedClaudePluginDir(env, 'OCC_CLAUDE_AGENT_VIEW_PLUGIN_DIR')
   delete env.OCC_CLAUDE_AGENT_VIEW_PLUGIN_DIR
   delete env.OCC_CLAUDE_CONFIG_DIR
   if (

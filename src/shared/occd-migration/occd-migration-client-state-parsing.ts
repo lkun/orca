@@ -4,9 +4,9 @@ import type {
   OCCdMigrationClientHostedBrowserCloseIntent,
   OCCdMigrationUiRoutingState
 } from './occd-migration-client-state'
-import type { PersistedMobileClientTabSelections } from '../persisted-state-types'
-import type { ManualRepoOrderEntry, WorkspaceHostOrder } from '../ui-chrome-types'
-import type { SavedPortForward } from '../ssh-types'
+import type { PersistedMobileClientTabSelections } from '../occ-profiles/persisted-state-types'
+import type { ManualRepoOrderEntry, WorkspaceHostOrder } from '../ui-chrome/ui-chrome-types'
+import type { SavedPortForward } from '../remote-runtime/ssh/ssh-types'
 import { isRecord } from './occd-migration-manifest-fields'
 import {
   isWorkspaceHostId,

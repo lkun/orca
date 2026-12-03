@@ -1,6 +1,6 @@
 // Shared-home hosts need per-machine state and runtime GC: a PID can prove ownership only on the machine that issued it (#29059).
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
+import { RELAY_REMOTE_DIR } from '../install/remote-install-root'
 import {
   machineKeyOf,
   namedMachineHome,
@@ -8,13 +8,13 @@ import {
   parseOCCdMachineNameProbe
 } from './occd-machine-name-home'
 import { OCCD_ACTIVATION_FILENAME } from '../activation/occd-activation-record'
-import { parseDarwinPlatformUuid } from '../../persistence/profile-state/profile-state-access-identity'
+import { parseDarwinPlatformUuid } from '../../persistence/profile-state/access/profile-state-access-identity'
 import {
   joinRemotePath,
   normalizeRemoteHome,
   validateRemoteHome,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
+} from '../../ssh/remote-host/ssh-remote-platform'
 
 export const OCCD_MACHINE_CLAIM_FILENAME = 'occd-machine.json'
 export const OCCD_MACHINE_HOMES_DIRNAME = 'hosts'

@@ -7,7 +7,6 @@ imports such as `./todos` resolved to their files).
 ```sh
 occ plugin dev load .   # also writes .occ/types, the typings tsconfig.json extends
 npx tsc -p .             # optional type check
-occ plugin test .       # runs src/panel.test.tsx in Node with occ/testing
 occ plugin check .      # renders the panel once and reports errors with file:line
 ```
 

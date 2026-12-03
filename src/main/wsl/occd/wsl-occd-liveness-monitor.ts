@@ -1,3 +1,4 @@
+import { wslOCCdVerifyRetryDelayMs } from './wsl-occd-reconnect-backoff'
 import type { WslOCCdConnection } from './wsl-occd-connection-types'
 import type {
   Supervised,
@@ -122,4 +123,18 @@ export async function attachSupervisedWatch(
     }
   })
   return 'ready'
+}
+
+export function scheduleSupervisedVerify(
+  entry: Supervised,
+  schedule: (delayMs: number, task: () => void) => WslOCCdTimer,
+  verify: () => void
+): void {
+  entry.timer?.cancel()
+  const delayMs = wslOCCdVerifyRetryDelayMs(entry.verifyStreak)
+  entry.verifyStreak += 1
+  entry.timer = schedule(delayMs, () => {
+    entry.timer = null
+    verify()
+  })
 }

@@ -4,7 +4,7 @@ import {
   OCCD_NODE_RUNTIME_DIR_PREFIX,
   OCCD_NODE_RUNTIME_MARKER_FILENAME,
   OCCD_RUNTIMES_DIRNAME
-} from '../../../shared/occd-artifacts'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import { RUNTIME_STORE_STAGE_PREFIX } from './occd-remote-node-runtime'
 import {
   INVENTORY_OK,
@@ -14,14 +14,14 @@ import {
   RUNTIME_STORE_TOMBSTONE_PREFIX,
   runtimeStoreInventoryCommand
 } from './remote-node-runtime-store-inventory'
-import { RELAY_REMOTE_DIR } from '../../ssh/remote-exec/remote-frame-protocol'
+import { RELAY_REMOTE_DIR } from './remote-install-root'
 import {
   isWindowsRemoteHost,
   joinRemotePath,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
-import { powerShellCommand } from '../../ssh/ssh-remote-powershell'
-import { quotePowerShellLiteral as powerShellLiteral } from '../../../shared/powershell-native-argument'
+} from '../../ssh/remote-host/ssh-remote-platform'
+import { powerShellCommand } from '../../ssh/remote-exec/ssh-remote-powershell'
+import { quotePowerShellLiteral as powerShellLiteral } from '../../../shared/shell/launch/powershell-native-argument'
 
 const REPARSE = '[IO.FileAttributes]::ReparsePoint'
 

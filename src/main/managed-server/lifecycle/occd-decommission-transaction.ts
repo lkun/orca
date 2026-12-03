@@ -6,7 +6,7 @@ import {
   type OCCdActivationRecord
 } from '../activation/occd-activation-record'
 import { OCCD_ACTIVATION_TRANSACTION_SCHEMA_VERSION } from '../activation/occd-activation-transaction-schema'
-import type { OCCdManagedStopRequest } from '../../../shared/occd-stop-request'
+import type { OCCdManagedStopRequest } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 
 export type OCCdDecommissionTransaction = {
   schemaVersion: typeof OCCD_ACTIVATION_TRANSACTION_SCHEMA_VERSION

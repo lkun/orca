@@ -3,8 +3,8 @@ import {
   OCCD_HOST_NEWER_DEFERRAL_CODE,
   OCCD_UPDATE_WSL_MOVE_RUNNING_CODE,
   type WslHostDeferredUpdate
-} from '../../../shared/wsl-host-types'
-import { refuseOCCdHostDowngrade } from '../../ssh/occd-host-version-admission'
+} from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import { refuseOCCdHostDowngrade } from '../../managed-server/activation/occd-host-version-admission'
 import type { ServeReadiness } from '../../server/serve-readiness'
 import type { OCCdActivationRecord } from '../../managed-server/activation/occd-activation-record'
 import { readOCCdActivationRecord } from '../../managed-server/activation/occd-activation-record-store'
@@ -22,10 +22,10 @@ import {
   type OCCdUpdateFailure,
   type OCCdUpdateFailureHost
 } from '../../managed-server/lifecycle/occd-managed-update-failure-memory'
-import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../../ssh/occd-installed-activation'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import { adoptRunningOCCdVersion } from '../../ssh/occd-running-version-adoption'
-import type { WslOCCdLaunch } from './wsl-occd-deploy'
+import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../../managed-server/activation/occd-installed-activation'
+import type { OCCdSlotOptions } from '../../managed-server/activation/occd-recovery-slot'
+import { adoptRunningOCCdVersion } from '../../managed-server/activation/occd-running-version-adoption'
+import type { WslOCCdLaunch } from './wsl-occd-launch-contract'
 
 type WslOCCdReadyLaunch = Extract<WslOCCdLaunch, { outcome: 'ready' }>
 

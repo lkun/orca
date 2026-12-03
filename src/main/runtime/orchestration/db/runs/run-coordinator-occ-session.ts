@@ -1,5 +1,5 @@
 import { occSessionAddressSql } from '../occ-session-address-sql'
-import type { OCCSessionId } from '../../../../../shared/occ-session-address'
+import type { OCCSessionId } from '../../../../../shared/agent-session/identity/occ-session-address'
 import type { RunRow } from '../orchestration-records'
 
 type RunCoordinatorOCCSessionFields = Pick<

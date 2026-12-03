@@ -11,9 +11,12 @@ import {
   OCCD_INSTALL_MODEL,
   remoteInstallDirName
 } from '../../managed-server/install/remote-install-model'
-import { readOCCdGcTransactionPins } from '../../ssh/occd-gc-transaction-pins'
-import { occdSlotDir, type OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import type { OCCdDeployResult } from '../../ssh/occd-remote-deploy'
+import { readOCCdGcTransactionPins } from '../../managed-server/activation/occd-gc-transaction-pins'
+import {
+  occdSlotDir,
+  type OCCdSlotOptions
+} from '../../managed-server/activation/occd-recovery-slot'
+import type { OCCdDeployResult } from '../../managed-server/install/occd-remote-deploy'
 import { isWslOCCdSlotInUse } from './wsl-occd-slot-process-probe'
 
 export async function removeFailedFreshWslOCCdInstall(

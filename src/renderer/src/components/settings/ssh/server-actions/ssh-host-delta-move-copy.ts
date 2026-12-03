@@ -1,4 +1,4 @@
-import type { OCCdDeltaMoveRow } from '../../../../../../shared/occd-managed-runtime'
+import type { OCCdDeltaMoveRow } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 

@@ -1,10 +1,10 @@
 import type { AgentStatusEntry } from '../contracts/agent-status-types'
-import { getRuntimePathBasename } from '../../cross-platform-path'
+import { getRuntimePathBasename } from '../../file-access/cross-platform-path'
 import {
   findOCCDispatchPreambleStart,
   findOCCDispatchTaskMarkerIndex,
   OCC_DISPATCH_STATUS_TASK_MARKER
-} from '../../occ-dispatch-status-prompt'
+} from '../../orchestration/workers/occ-dispatch-status-prompt'
 
 const OCC_DISPATCH_TASK_MARKER = OCC_DISPATCH_STATUS_TASK_MARKER
 const OCC_DISPATCH_TASK_ID_MARKER = 'Your task ID is:'

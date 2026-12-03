@@ -4,8 +4,8 @@ import {
   type OCCdManagedStopTarget
 } from './occd-managed-remote-stop'
 import { settleOCCdDecommissionStop } from './occd-decommission-stop'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import type { OCCdManagedStopContext } from '../../../shared/occd-stop-request'
+import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
+import type { OCCdManagedStopContext } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 
 type OCCdRollbackBarrier =
   | { state: 'retired' }

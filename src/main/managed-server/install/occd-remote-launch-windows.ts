@@ -8,8 +8,8 @@ import {
   WINDOWS_BREAKAWAY_STDERR_FLAG,
   WINDOWS_BREAKAWAY_STDERR_KEEP_PREVIOUS_FLAG,
   WINDOWS_BREAKAWAY_STDOUT_FLAG
-} from '../../../shared/windows-breakaway-launch'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+} from '../../../shared/remote-runtime/occd-lifecycle/windows-breakaway-launch'
+import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   occdWindowsNodeCommandLine,
   occdWindowsSlotOpCommand,
@@ -25,7 +25,7 @@ import {
   OCCD_WINDOWS_PROCESS_FILENAME
 } from './occd-remote-host-support'
 import { occdManagedLaunchEnv, type OCCdLaunchSpec } from './occd-remote-launch'
-import { OCCD_WINDOWS_LAUNCH_REFUSED_CODE } from '../../occd/occd-host-unavailable'
+import { OCCD_WINDOWS_LAUNCH_REFUSED_CODE } from '../../occd/diagnostics/occd-host-unavailable'
 
 export class OCCdWindowsLaunchRefusedError extends Error {
   readonly code = OCCD_WINDOWS_LAUNCH_REFUSED_CODE
@@ -83,7 +83,7 @@ export function windowsOCCdLaunchCommand(
 ): string {
   const dir = spec.remoteInstallDir
   return occdWindowsNodeCommandLine(slotRuntime, [
-    slotEntry,
+    ...(slotEntry ? [slotEntry] : []),
     WINDOWS_BREAKAWAY_LAUNCH_FLAG,
     // CREATE_ALWAYS removes stale readiness before the launcher returns.
     WINDOWS_BREAKAWAY_STDOUT_FLAG,

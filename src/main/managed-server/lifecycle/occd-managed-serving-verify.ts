@@ -8,6 +8,6 @@ export function verifyOCCdManagedServing(
   selector: string
 ): Promise<OCCdManagedServing> {
   return Promise.resolve()
-    .then(() => verifyManagedTunnelServing(resolveEnvironment(userDataPath, selector)))
+    .then(async () => verifyManagedTunnelServing(await resolveEnvironment(userDataPath, selector)))
     .catch((error: unknown) => ({ state: 'unverifiable', detail: String(error) }))
 }

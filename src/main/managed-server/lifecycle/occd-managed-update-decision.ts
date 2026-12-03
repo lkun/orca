@@ -1,9 +1,14 @@
-import { compareAppVersions, isValidAppVersion } from '../../../shared/app-version'
+import {
+  compareAppVersions,
+  isValidAppVersion
+} from '../../../shared/app-lifecycle/identity/app-version'
+import type { OCCdManagedPastLiveTerminals } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import type { OCCdActivationRecord } from '../activation/occd-activation-record'
+import type { OCCdUpdateForce } from '../activation/occd-update-plan'
 import {
   refuseOCCdHostDowngrade,
   type OCCdHostVersionRefusal
-} from '../../ssh/occd-host-version-admission'
+} from '../activation/occd-host-version-admission'
 
 export type ManagedOCCdAutoUpdateSkip =
   | 'current'
@@ -59,6 +64,22 @@ export function planOCCdUpdateForIntent(
   }
   const { rolledBackFrom: _retried, ...record } = input.record
   return planManagedOCCdAutoUpdate({ ...input, record, failedBefore: false })
+}
+
+/** Full force over an uncounted census ends terminals occd runs itself, so it needs a confirmation, never a bare force. */
+export function managedOCCdUpdateForce(input: {
+  force?: boolean
+  pastLiveTerminals?: OCCdManagedPastLiveTerminals
+  /** The caller confirmed terminals occd runs itself end, as CLI `--force --yes` does. */
+  endInProcessTerminals?: boolean
+}): OCCdUpdateForce | undefined {
+  if (input.pastLiveTerminals) {
+    return input.pastLiveTerminals.uncounted ? true : 'live-terminals'
+  }
+  if (!input.force) {
+    return input.force
+  }
+  return input.endInProcessTerminals === true ? true : 'live-terminals'
 }
 
 export function admitOCCdRecordForIntent(
@@ -122,4 +143,15 @@ export function availableManagedOCCdUpdate(input: {
     failedBefore: false
   })
   return plan.action === 'update' ? candidateVersion : null
+}
+
+/** Update anyway was confirmed over one incumbent build; a build activated since then voids it. */
+export function admitConfirmedIncumbent(
+  admit: (record: OCCdActivationRecord, candidateVersion: string) => string | null,
+  incumbentVersion: string | null
+): (record: OCCdActivationRecord, candidateVersion: string) => string | null {
+  return (record, candidateVersion) =>
+    record.active !== incumbentVersion
+      ? "This host's server changed since the update was confirmed. Review it and update again."
+      : admit(record, candidateVersion)
 }

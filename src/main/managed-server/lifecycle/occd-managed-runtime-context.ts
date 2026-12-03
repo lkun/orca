@@ -1,22 +1,29 @@
 import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
-import { OCCD_UPDATE_TERMINALS_RUNNING_CODE } from '../../../shared/occd-managed-runtime'
+import {
+  isOCCdUncountedTerminalsDeferral,
+  OCCD_UPDATE_TERMINALS_RUNNING_CODE
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import {
   getOCCdSshDeployment,
   type KnownRuntimeEnvironment,
   type OCCdSshDeploymentLink
 } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { getManagedOCCdFenceEnvironmentId } from '../../../shared/managed-occd-ssh-owner'
+import { getManagedOCCdFenceEnvironmentId } from '../../../shared/remote-runtime/ssh/managed-occd-ssh-owner'
 import type { ServeReadiness } from '../../server/serve-readiness'
-import { computeLocalOCCdBuildHash } from '../../ssh/occd-local-build-hash'
-import { sshOCCdHostTransport } from '../../ssh/occd-ssh-host-transport'
-import type { OCCdHostTarget } from '../../ssh/occd-host-transport'
+import { computeLocalOCCdBuildHash } from '../install/occd-local-build-hash'
+
+import type { OCCdHostTarget } from '../install/occd-host-transport'
 import type { OCCdActivationRecord } from '../activation/occd-activation-record'
-import { admitOCCdRecordForIntent, type OCCdUpdateIntent } from './occd-managed-update-decision'
+import {
+  admitConfirmedIncumbent,
+  admitOCCdRecordForIntent,
+  type OCCdUpdateIntent
+} from './occd-managed-update-decision'
 import {
   type OCCdTerminalCensus,
   UNVERIFIABLE_OCCD_TERMINAL_CENSUS
-} from '../../../shared/occd-terminal-census'
-import { probeActiveOCCdReadiness } from '../../ssh/occd-active-readiness'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import { probeActiveOCCdReadiness } from '../activation/occd-active-readiness'
 import { resolveOCCdRemoteContext, type OCCdRemoteContext } from '../install/occd-remote-context'
 import { OCCD_INSTALL_MODEL } from '../install/remote-install-model'
 import { computeRemoteInstallDir } from '../install/remote-versioned-install'
@@ -47,12 +54,19 @@ export function requireManagedOCCdTargetStore() {
   return targetStore
 }
 
-export function requireManagedOCCdEnvironment(
+export const WSL_HOST_SERVER_ACTION_MESSAGE =
+  'OCC runs this server in a WSL distro for you. To stop it, remove the WSL host in OCC; to remove the host without contacting its distro, run `occ environment forget --environment <name> --yes`.'
+
+export async function requireManagedOCCdEnvironment(
   userDataPath: string,
   selector: string
-): { environment: KnownRuntimeEnvironment; deployment: OCCdSshDeploymentLink } {
-  const environment = resolveEnvironment(userDataPath, selector)
+): Promise<{ environment: KnownRuntimeEnvironment; deployment: OCCdSshDeploymentLink }> {
+  const environment = await resolveEnvironment(userDataPath, selector)
   const deployment = getOCCdSshDeployment(environment)
+  // #49180: a WSL host's server is stopped by removing the host, not by these SSH actions.
+  if (environment.occdDeployment?.kind === 'wsl') {
+    throw new Error(WSL_HOST_SERVER_ACTION_MESSAGE)
+  }
   if (!deployment || environment.connectionDependency !== 'ssh-tunnel') {
     throw new Error('This server is not managed through an occd SSH deployment.')
   }
@@ -74,7 +88,7 @@ export async function resolveLinkedOCCdContext(
     throw new Error('The SSH registration for this host’s OCC server is no longer valid.')
   }
   const connection = await connectionManager.connect(target)
-  return resolveOCCdRemoteContext(target, sshOCCdHostTransport(connection), signal)
+  return resolveOCCdRemoteContext(target, connection, signal)
 }
 
 export function managedOCCdSlot(
@@ -127,7 +141,9 @@ export function probeManagedOCCdReadiness(
 export function managedOCCdDeployPolicy(
   context: Pick<OCCdRemoteContext<OCCdHostTarget>, 'activationRecord'>,
   appVersion: string,
-  intent: OCCdUpdateIntent
+  intent: OCCdUpdateIntent,
+  /** Update anyway's confirmed incumbent: a build activated since then is refused. */
+  confirmed?: { incumbentVersion: string | null }
 ): {
   census: OCCdTerminalCensus
   recountCensus: () => Promise<OCCdTerminalCensus>
@@ -145,11 +161,19 @@ export function managedOCCdDeployPolicy(
     releaseIncumbentAdmission: async () => {},
     censusRecord: context.activationRecord,
     // Only the fenced read can reject newer migrated state or rolled-back builds on this unlinked path.
-    admitRecord: admitOCCdRecordForIntent(intent, appVersion)
+    admitRecord: confirmed
+      ? admitConfirmedIncumbent(
+          admitOCCdRecordForIntent(intent, appVersion),
+          confirmed.incumbentVersion
+        )
+      : admitOCCdRecordForIntent(intent, appVersion)
   }
 }
 
-// Force can override live terminal counts, never unknown census or protocol deferrals.
-export function isForceableOCCdDeferral(code: string): boolean {
-  return code === OCCD_UPDATE_TERMINALS_RUNNING_CODE
+// Force can override live terminal counts, and an answered uncounted census once the planner proves no daemon is running.
+export function isForceableOCCdDeferral(deferral: { code: string; forceable?: true }): boolean {
+  return (
+    deferral.code === OCCD_UPDATE_TERMINALS_RUNNING_CODE ||
+    (deferral.forceable === true && isOCCdUncountedTerminalsDeferral(deferral.code))
+  )
 }

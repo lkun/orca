@@ -1,6 +1,6 @@
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAttachParams } from './structured-agent-session-attach'
-import { isLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/agent-session-account-home'
+import { isLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 
 type LaunchEnvResolver = (
   provider: AgentSessionRecord['provider']
@@ -12,14 +12,17 @@ type LaunchArgsResolver = (
 
 export async function pinnedAgentSessionLaunchEnv(
   resolver: LaunchEnvResolver | undefined,
-  params: AgentSessionAttachParams
+  params: AgentSessionAttachParams,
+  assertActive?: () => void
 ): Promise<{ launchEnv: Record<string, string> } | Record<string, never>> {
   if (!resolver) {
     return {}
   }
+  const launchEnv = await resolver(params.provider)
+  assertActive?.()
   return {
     launchEnv: {
-      ...(await resolver(params.provider)),
+      ...launchEnv,
       ...(isLegacyAgentSessionAccountHome(params.accountHome)
         ? { [params.accountHome.variable]: params.accountHome.path }
         : {})
@@ -29,8 +32,10 @@ export async function pinnedAgentSessionLaunchEnv(
 
 export async function pinnedAgentSessionLaunchArgs(
   resolver: LaunchArgsResolver | undefined,
-  params: AgentSessionAttachParams
+  params: AgentSessionAttachParams,
+  assertActive?: () => void
 ): Promise<{ launchArgs: string[] } | Record<string, never>> {
   const launchArgs = params.launchArgs ?? (await resolver?.(params.provider))
+  assertActive?.()
   return launchArgs ? { launchArgs: [...launchArgs] } : {}
 }

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import type { OCCdManagedPendingMigrationRow } from '../../../../../../shared/occd-managed-runtime'
+import type { OCCdManagedPendingMigrationRow } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import {
   getOCCdSshDeployment,
   type PublicKnownRuntimeEnvironment
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { SshTarget } from '../../../../../../shared/ssh-types'
-import type { ManagedOCCdPreloadApi } from '../../../../../../preload/api/managed-occd-api'
+import type { SshTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
+import type { ManagedOCCdPreloadApi } from '../../../../../../preload/api/runtime/managed-occd-api'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import { isWebClientLocation } from '@/lib/web-client-location'
+import { getManagedOCCdApi } from '@/runtime/hosts/installation/managed-occd-api-availability'
 import { managedServerOutcomeLabel } from './managed-server-copy'
 
 export type ManagedServerCatalog = {
@@ -22,11 +22,6 @@ export type ManagedServerCatalog = {
   resumingId: string | null
   reload: () => Promise<void>
   resume: (row: OCCdManagedPendingMigrationRow) => Promise<void>
-}
-
-/** Web fallback stubs cannot manage SSH hosts. */
-export function getManagedOCCdApi(): ManagedOCCdPreloadApi | undefined {
-  return isWebClientLocation() ? undefined : window.api.runtimeEnvironments.managedOCCd
 }
 
 export function useManagedServerCatalog(

@@ -3,12 +3,12 @@ import {
   OCCdMigrationCatalogParams,
   OCCdMigrationCatalogReferenceParams,
   OCCdMigrationCommitCatalogParams
-} from '../../../../../shared/rpc-contract/occd-migration-params'
+} from '../../../../../shared/rpc-contract/host-management/occd-migration-params'
 import { parseOCCdMigrationManifest } from '../../../../../shared/occd-migration/occd-migration-manifest-validation'
 import { OCCdMigrationSnapshotChunkRequestSchema } from '../../../../../shared/occd-migration/occd-migration-scrollback'
 import { OCCdMigrationBlobChunkRequestSchema } from '../../../../../shared/occd-migration/occd-migration-blob-transfer'
-import { assertOCCdMigrationManifestDigest } from '../../../../occd/occd-migration-manifest-digest'
-import { assertOCCdMigrationSourceServedHere } from '../../../../occd/occd-migration-wsl-destination'
+import { assertOCCdMigrationManifestDigest } from '../../../../occd/migration/occd-migration-manifest-digest'
+import { assertOCCdMigrationSourceServedHere } from '../../../../occd/migration/occd-migration-wsl-destination'
 import { defineMethod, type RpcContext } from '../../core'
 
 export const OCCD_MIGRATION_METHODS = [

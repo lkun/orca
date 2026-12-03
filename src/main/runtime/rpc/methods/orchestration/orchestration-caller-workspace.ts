@@ -2,14 +2,18 @@
  * showTerminal requires a real PTY; fabricating its writable fields would break terminal verbs for chat workers. */
 
 import type { OCCRuntimeService } from '../../../occ-runtime'
-import type { OrchestrationSessionCaller } from '../../../orchestration/addressing/orchestration-caller-identity'
+import type { OrchestrationEntryCaller } from '../../../orchestration/addressing/orchestration-caller-identity'
 import { isStructuredWorkerHandle } from '../../../../../shared/orchestration/workers/structured-worker-handle'
 
 export async function resolveDispatchCallerWorktreeId(
   runtime: Pick<OCCRuntimeService, 'showTerminal' | 'getOrchestrationDispatchAuthority'>,
   callerHandle: string,
-  callerSession: OrchestrationSessionCaller | undefined
+  callerSession: OrchestrationEntryCaller | undefined
 ): Promise<string> {
+  // A paired OCC has no workspace here, so `current` and `new-child` refuse as for an unmanaged one.
+  if (callerSession?.kind === 'peer') {
+    return PEER_COORDINATOR_HAS_NO_WORKSPACE
+  }
   // A session caller's workspace is on its record, whichever owner (chat or terminal) holds it.
   if (callerSession) {
     return callerSession.workspaceId
@@ -22,3 +26,5 @@ export async function resolveDispatchCallerWorktreeId(
   }
   return (await runtime.showTerminal(callerHandle)).worktreeId
 }
+
+const PEER_COORDINATOR_HAS_NO_WORKSPACE = 'peer-coordinator-has-no-workspace'

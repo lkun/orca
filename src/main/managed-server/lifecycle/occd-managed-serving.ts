@@ -1,10 +1,10 @@
 // Restart only proven-stopped slots; unverifiable serving state never proves terminal exit.
 import type { KnownRuntimeEnvironment } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { occdBoundPort } from './occd-managed-bound-port'
 import { managedOCCdSlot } from './occd-managed-runtime-context'
 import { resolveOCCdRemoteContext } from '../install/occd-remote-context'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
+import type { OCCdHostTransport } from '../install/occd-host-transport'
 import {
   getManagedOCCdCrashLoopBrake,
   wakeManagedOCCdUnlessCrashLooping
@@ -104,10 +104,6 @@ export function ensureManagedOCCdServing(
 /** An explicit Connect must not reuse a cached verdict from before it. */
 export function forgetManagedOCCdServingVerdict(environmentId: string): void {
   checks.delete(environmentId)
-}
-
-export function resetManagedOCCdServingForTests(): void {
-  checks.clear()
 }
 
 async function checkAndStart(input: OCCdManagedServingInput): Promise<OCCdManagedServing> {

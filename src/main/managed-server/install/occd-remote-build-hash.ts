@@ -1,4 +1,4 @@
-import { OCCD_LAUNCHER_FILENAME } from '../../../shared/occd-artifacts'
+import { OCCD_LAUNCHER_FILENAME } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { execOCCdRemote, type OCCdRemoteExecTarget } from './occd-remote-runtime-control'
 import { occdWindowsSlotOpCommand } from './occd-remote-windows-node'
@@ -7,7 +7,7 @@ import {
   isWindowsRemoteHost,
   joinRemotePath,
   type RemoteHostPlatform
-} from '../../ssh/ssh-remote-platform'
+} from '../../ssh/remote-host/ssh-remote-platform'
 
 export async function readRemoteOCCdBuildHash(
   target: OCCdRemoteExecTarget,

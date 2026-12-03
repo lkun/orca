@@ -1,5 +1,5 @@
 // Target claims preserve environment identity so interrupted deploys resume the same registration.
-import { getAppEnvironment } from '../../../shared/app-environment'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { randomUUID } from 'node:crypto'
 import { assertRuntimeEnvironmentNotReconciling } from '../../../shared/remote-runtime/host-catalog/runtime-environment-reconciliation-record'
 import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
@@ -12,31 +12,32 @@ import {
   OCCD_MANAGED_REMOTE_PORT,
   type OCCdManagedDeferral,
   type OCCdManagedDeployResult
-} from '../../../shared/occd-managed-runtime'
-import { getManagedOCCdFenceEnvironmentId } from '../../../shared/managed-occd-ssh-owner'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import { getManagedOCCdFenceEnvironmentId } from '../../../shared/remote-runtime/ssh/managed-occd-ssh-owner'
 import { runTargetLifecycle } from '../../ipc/ssh/ssh-target-lifecycle-queue'
-import { materializeOCCdArtifact } from '../../occd/occd-artifact-materializer'
+import { materializeOCCdArtifact } from '../../occd/artifact-slots/occd-artifact-materializer'
 import {
   closeOCCdManagedTunnel,
   ensureOCCdManagedTunnel,
   startOCCdManagedTunnel
 } from './occd-managed-tunnel'
 import { recoverInterruptedOCCdActivation } from '../activation/occd-activation-recovery'
-import { wakeAlreadyActiveOCCd } from '../../ssh/occd-already-active-wake'
+import { wakeAlreadyActiveOCCd } from './occd-already-active-wake'
 import { readOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import { resolveOCCdRemoteContext, type OCCdRemoteContext } from '../install/occd-remote-context'
-import { deployOCCd } from '../../ssh/occd-remote-deploy'
+import { deployOCCd } from '../install/occd-remote-deploy'
+import { holdWslForSshUpgrade } from '../../wsl/execution/wsl-ssh-upgrade-hold'
 import {
   adoptRunningOCCdVersion,
   type OCCdRunningAdoption
-} from '../../ssh/occd-running-version-adoption'
+} from '../activation/occd-running-version-adoption'
 import { readLocalFullVersion } from '../install/remote-versioned-install'
-import { sshOCCdHostTransport } from '../../ssh/occd-ssh-host-transport'
-import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../../ssh/occd-installed-activation'
+
+import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../activation/occd-installed-activation'
 import { pruneManagedOCCdVersions } from './occd-managed-version-gc'
-import { tunneledOCCdPairingCode } from '../../ssh/occd-tunneled-pairing'
-import { resolveOCCdMigrationFence } from '../../ssh/occd-migration-source-fence'
-import type { SshTarget } from '../../../shared/ssh-types'
+import { tunneledOCCdPairingCode } from './occd-tunneled-pairing'
+import { resolveOCCdMigrationFence } from '../../ssh/migration-source/occd-migration-source-fence'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { findCollidingEnvironmentName } from '../../../shared/remote-runtime/host-catalog/runtime-environment-name-collision'
 import { deployedOCCdTunnelChecks } from './occd-managed-tunnel-identity'
 import {
@@ -62,7 +63,7 @@ export async function createManagedOCCdEnvironment(
     const environmentId =
       getManagedOCCdFenceEnvironmentId(targetStore.getTarget(args.sshTargetId)) ?? randomUUID()
     // Duplicate/name checks before an add: a crash-zeroed list (#18766) must read as empty here.
-    const environments = listEnvironments(userDataPath, { recoverBlankStore: true })
+    const environments = await listEnvironments(userDataPath, { recoverBlankStore: true })
     const registered = environments.find((entry) => entry.id === environmentId)
     if (registered) {
       assertRuntimeEnvironmentNotReconciling(registered)
@@ -97,11 +98,7 @@ export async function createManagedOCCdEnvironment(
     let environmentRegistered = false
     try {
       const connection = await connectionManager.connect(claimed)
-      let context = await resolveOCCdRemoteContext(
-        claimed,
-        sshOCCdHostTransport(connection),
-        args.signal
-      )
+      let context = await resolveOCCdRemoteContext(claimed, connection, args.signal)
       const slot = managedOCCdSlot(context, OCCD_MANAGED_REMOTE_PORT, args.signal)
       const recovery = await recoverInterruptedOCCdActivation(slot)
       if (recovery.outcome === 'pending' || recovery.outcome === 'refused') {
@@ -151,7 +148,7 @@ export async function createManagedOCCdEnvironment(
         tunnel.remotePort,
         { ...tunnel, preferredPort: OCCD_MANAGED_REMOTE_PORT }
       )
-      const environment = addManagedOCCdEnvironment(userDataPath, {
+      const environment = await addManagedOCCdEnvironment(userDataPath, {
         id: environmentId,
         name: args.name,
         pairingCode: tunneledOCCdPairingCode(tunnel.readiness(), localPort),
@@ -184,6 +181,21 @@ async function deployOwnOCCd(
   localOCCdDir: string,
   args: { force?: boolean; signal?: AbortSignal }
 ): Promise<DeployedOCCd | OCCdManagedDeferral> {
+  // Windows can idle out a loopback WSL distro mid-upload; keep it running for this deploy.
+  const hold = await holdWslForSshUpgrade(context, args.signal)
+  try {
+    return await deployHeldOCCd(context, slot, localOCCdDir, args)
+  } finally {
+    hold?.release()
+  }
+}
+
+async function deployHeldOCCd(
+  context: OCCdRemoteContext<SshTarget>,
+  slot: ReturnType<typeof managedOCCdSlot>,
+  localOCCdDir: string,
+  args: { force?: boolean; signal?: AbortSignal }
+): Promise<DeployedOCCd | OCCdManagedDeferral> {
   const appVersion = getAppEnvironment().getVersion()
   const deployResult = await deployOCCd({
     ...slot,
@@ -200,7 +212,7 @@ async function deployOwnOCCd(
       code: deployResult.code,
       reason: deployResult.reason,
       forceable:
-        isForceableOCCdDeferral(deployResult.code) ||
+        isForceableOCCdDeferral(deployResult) ||
         deployResult.code === OCCD_ACTIVATION_POLICY_REFUSED_CODE
     }
   }

@@ -1,5 +1,5 @@
 /** Read-only export preflight: catalog rows and representable dormant state can migrate; ownership, live leases and untransferred dependencies block. */
-import { isLiveSshPtyLease } from '../../../shared/ssh-types'
+import { isLiveSshPtyLease } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   OCCdMigrationBlocker,
@@ -8,7 +8,7 @@ import type {
 import {
   createOCCdMigrationManifest,
   type OCCdMigrationExportStore
-} from '../occd-migration-manifest-export'
+} from '../../persistence/migrating-occd-catalog/source/catalog/occd-migration-manifest-export'
 import {
   collectTargetCatalogBlockers,
   resolveOCCdPreflightTarget
@@ -17,7 +17,7 @@ import { collectUntransferredDependentBlockers } from './ssh-target-occd-depende
 import {
   preservesOCCdMigrationBridgedPanes,
   type OCCdMigrationPaneLeasePredicate
-} from '../occd-migration-bridged-panes'
+} from '../migration-source/occd-migration-bridged-panes'
 
 export type OCCdMigrationPreflightStore = OCCdMigrationExportStore &
   Pick<

@@ -1,5 +1,5 @@
 import { EXIT_SETTLE_MS } from './wsl-occd-liveness-evidence'
-import type { OCCdTerminalCensus } from '../../../shared/occd-terminal-census'
+import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { SystemPowerLifecycleListener } from '../../power/system-power-lifecycle'
 import type { WslRunningDistrosRead } from '../discovery/wsl-background-distro-gate'
 import type { WslGuestIdentity } from '../execution/wsl-guest-process-identity'
@@ -33,8 +33,10 @@ export type WslOCCdLivenessDependencies = {
   readIdentity: (distro: string, occdPid: number | null) => Promise<WslGuestIdentity | null>
   openWatch: (connection: WslOCCdConnection) => Promise<WslOCCdWatch>
   collectCensus: (connection: WslOCCdConnection) => Promise<OCCdTerminalCensus>
+  /** The distro's occd closed its sockets saying it stopped idle (#46567). */
+  wasIdleStopped?: (distro: string) => boolean
   /** A WSL project or terminal the user can see is open on this distro. */
-  hasUserVisibleWork: (distro: string) => boolean
+  hasUserVisibleWork: (distro: string) => boolean | Promise<boolean>
   /** E9: recovery reconnects only into a distro confirmed running right before it spawns. */
   requireRunning?: (distro: string) => Promise<boolean>
   deferUntilRunning: (distro: string, key: string, task: () => unknown) => void

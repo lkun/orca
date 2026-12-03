@@ -11,7 +11,7 @@ import {
 import { occdLivenessProvenExited } from '../install/occd-remote-launch'
 import { readBoundedOCCdRemoteRecord } from '../install/occd-remote-record-file'
 import { occdActivationFenceLockDir } from '../activation/occd-activation-transaction'
-import { joinRemotePath } from '../../ssh/ssh-remote-platform'
+import { joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 
 import { readOCCdActivationTransaction } from '../activation/occd-activation-transaction-store'
 import {
@@ -24,7 +24,7 @@ import {
   resolveOCCdSlotIdentity,
   slotLiveness,
   type OCCdSlotOptions
-} from '../../ssh/occd-recovery-slot'
+} from '../activation/occd-recovery-slot'
 
 type OCCdManagedWake =
   | { outcome: 'serving' | 'not-activated' | 'unverifiable' }

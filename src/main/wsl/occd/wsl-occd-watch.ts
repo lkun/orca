@@ -1,6 +1,9 @@
 /** Hold an unwritten bridge as liveness watch/port probe: occd closes it on socket loss or distro stop. Measured exits arrive ~69ms/~40ms respectively; exit codes still require independent liveness evidence. */
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { openOCCdStdioBridgeChannel, resolveOCCdStdioBridge } from '../../ssh/occd-stdio-bridge'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
+import {
+  openOCCdStdioBridgeChannel,
+  resolveOCCdStdioBridge
+} from '../../managed-server/lifecycle/occd-stdio-bridge'
 import {
   OCCdStdioBridgeDecoder,
   type OCCdStdioBridgeSignal

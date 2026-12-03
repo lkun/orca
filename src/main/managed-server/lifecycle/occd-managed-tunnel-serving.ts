@@ -4,7 +4,7 @@ import type { OCCdManagedServing } from './occd-managed-serving'
 import type { OCCdManagedServingCheck } from './occd-managed-tunnel-resume'
 import type { ActiveOCCdTunnel } from './occd-managed-tunnel-active'
 import type { SshPortForwardManager } from '../../ssh/port-forwarding/ssh-port-forward'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { OCCdManagedTunnelTargeting } from './occd-managed-tunnel-target'
 
 export type OCCdTunnelServing = OCCdManagedServing & { rebind?: true }

@@ -4,8 +4,8 @@ import type { OCCdRollbackOptions, OCCdRollbackResult } from '../install/occd-re
 import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote-exec-command'
 import { withRolledBackVersion } from '../activation/occd-activation-record'
 import { writeOCCdActivationRecord } from '../activation/occd-activation-record-store'
-import { launchAndJudgeOCCdSlot } from '../../ssh/occd-candidate-launch-verdict'
-import { assessOCCdRollback } from '../../ssh/occd-update-plan'
+import { launchAndJudgeOCCdSlot } from '../activation/occd-candidate-launch-verdict'
+import { assessOCCdRollback } from './occd-rollback-safety'
 import { OCCD_LOG_FILENAME } from '../install/occd-remote-host-support'
 import {
   captureOCCdStateSnapshotCommand,
@@ -20,7 +20,7 @@ import {
   newestStateMtimeCommand,
   parseNewestStateMtimeSeconds
 } from '../host-state/occd-state-newest-mtime'
-import { joinRemotePath } from '../../ssh/ssh-remote-platform'
+import { joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 import type { OCCdActivationLockControl } from '../activation/occd-activation-lock'
 import {
   rollbackStartingState,
@@ -33,26 +33,26 @@ import {
 } from '../activation/occd-activation-transaction-transitions'
 import { writeOCCdActivationTransaction } from '../activation/occd-activation-transaction-store'
 import { ROLLBACK_STALE_COUNT, rollbackRecountRefusal } from './occd-rollback-admission'
-import { runFencedStop } from '../../ssh/occd-fenced-stop'
+import { runFencedStop } from '../activation/occd-fenced-stop'
 import { execOCCdRemoteOr, withoutAbortSignal } from '../install/occd-remote-runtime-control'
 import { execOCCdStateMutationOr } from '../host-state/occd-state-mutation-exec'
 import {
   occdSlotDir,
   resolveOCCdSlotIdentity,
   type OCCdSlotIdentity
-} from '../../ssh/occd-recovery-slot'
-import { occdSnapshotPath } from '../../ssh/occd-incumbent-recovery'
+} from '../activation/occd-recovery-slot'
+import { occdSnapshotPath } from '../activation/occd-incumbent-recovery'
 import {
   putTransactionIncumbentBack,
   restoreAfterRejectedCandidate
-} from '../../ssh/occd-transaction-incumbent'
+} from '../activation/occd-transaction-incumbent'
 import {
   readOCCdRollbackBarrierTarget,
   rollbackBarrierRefusal,
   stopIncumbentBehindTerminalBarrier
 } from './occd-rollback-terminal-barrier'
 import { withOCCdLogTail } from '../install/occd-remote-log-tail'
-import { errorMessage } from '../../../shared/error-message'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 async function stateWritesSinceActivation(options: OCCdRollbackOptions): Promise<boolean | null> {
   const activatedAtSeconds = Math.floor(Date.parse(options.record.activatedAt ?? '') / 1000)

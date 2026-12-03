@@ -13,15 +13,15 @@ import {
 /** Files that decide which runtime executable launches occd or the terminal daemon. */
 export const RUNTIME_LAUNCHER_PATHS = [
   // occd handoff to its bundled runtime, and the pinned runtimes it can hand off to.
-  'src/main/occd/occd-bundled-runtime.ts',
+  'src/main/occd/runtime-launch/occd-bundled-runtime.ts',
   'src/main/occd/launcher.ts',
   'config/scripts/occd-distribution/server-bundle/occd-entry-build.mjs',
-  'src/shared/node-runtime-pin.ts',
+  'src/shared/node-runtime/node-runtime-pin.ts',
   'src/main/node-runtime/pinned-runtime-materializer.ts',
   'src/main/node-runtime/runtime-archive-download.ts',
   'src/main/managed-server/install/occd-remote-node-runtime.ts',
   // occd slot layout: which runtime file a packaged slot carries.
-  'src/shared/occd-artifacts.ts',
+  'src/shared/remote-runtime/occd-distribution/occd-artifacts.ts',
   'config/scripts/occd-distribution/server-bundle/build-occd.mjs',
   'config/scripts/occd-distribution/prebuilds/build-occd-node.mjs',
   'config/scripts/occd-distribution/template/build-occd-template.mjs',

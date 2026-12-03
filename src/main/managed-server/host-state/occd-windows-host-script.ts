@@ -8,11 +8,12 @@ import {
   OCCD_NODE_RUNTIME_WINDOWS_EXECUTABLE,
   OCCD_RUNTIMES_DIRNAME,
   OCCD_WINDOWS_PROCESS_TREE_FILENAME
-} from '../../../shared/occd-artifacts'
+} from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { OCCD_STANDALONE_WINDOWS_EXECUTABLE } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-executable'
 import {
   OCCD_STOP_REQUEST_FILENAME,
   OCCD_STOP_REQUESTS_CAPABILITY
-} from '../../../shared/occd-stop-request'
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 import { OCCD_STDIO_BRIDGE_FUNCTION } from '../lifecycle/occd-stdio-bridge-script'
 import {
   OCCD_WINDOWS_FENCE_PRELUDE,
@@ -188,7 +189,12 @@ const ops = {
   },
 
   'build-hash'(file) {
-    const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+    let targetFile = file
+    if (path.basename(file) === ${text(OCCD_LAUNCHER_FILENAME)}) {
+      const standalone = path.join(path.dirname(file), ${text(OCCD_STANDALONE_WINDOWS_EXECUTABLE)})
+      if (fs.existsSync(standalone)) targetFile = standalone
+    }
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(targetFile)).digest('hex')
     answer(${text(`${OCCD_BUILD_HASH_MARKER} `)} + digest.slice(0, 16) + '\\n')
   },
 
@@ -249,19 +255,29 @@ const ops = {
     answer('')
   },
 
-  // The node.exe a slot's marker names; with clear-stop-request, also drops a stale request.
+  // The standalone occd.exe or node.exe a slot's marker names; with clear-stop-request, also drops a stale request.
   'slot-runtime'(slotDir, mode) {
-    let sha
-    try { sha = fs.readFileSync(path.join(slotDir, ${text(OCCD_NODE_RUNTIME_MARKER_FILENAME)}), 'utf8').trim() } catch { process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) }
-    // The digest becomes a path segment, so only a bare sha256 may reach it.
-    if (!/^[0-9a-f]{64}$/.test(sha)) process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT})
-    const runtime = path.join(path.dirname(slotDir), ${text(OCCD_RUNTIMES_DIRNAME)}, ${text(OCCD_NODE_RUNTIME_DIR_PREFIX)} + sha, ${text(OCCD_NODE_RUNTIME_WINDOWS_EXECUTABLE)})
-    try { if (!fs.statSync(runtime).isFile()) process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) } catch { process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) }
+    const standalone = path.join(slotDir, ${text(OCCD_STANDALONE_WINDOWS_EXECUTABLE)})
+    let runtime
+    let entry
+    let isStandalone = false
+    try { isStandalone = fs.statSync(standalone).isFile() } catch {}
+    if (isStandalone) {
+      runtime = standalone
+      entry = ''
+    } else {
+      let sha
+      try { sha = fs.readFileSync(path.join(slotDir, ${text(OCCD_NODE_RUNTIME_MARKER_FILENAME)}), 'utf8').trim() } catch { process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) }
+      // The digest becomes a path segment, so only a bare sha256 may reach it.
+      if (!/^[0-9a-f]{64}$/.test(sha)) process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT})
+      runtime = path.join(path.dirname(slotDir), ${text(OCCD_RUNTIMES_DIRNAME)}, ${text(OCCD_NODE_RUNTIME_DIR_PREFIX)} + sha, ${text(OCCD_NODE_RUNTIME_WINDOWS_EXECUTABLE)})
+      try { if (!fs.statSync(runtime).isFile()) process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) } catch { process.exit(${OCCD_WINDOWS_RUNTIME_MISSING_EXIT}) }
+      const server = path.join(slotDir, ${text(OCCD_SERVER_ENTRY_FILENAME)})
+      entry = fs.existsSync(server) ? server : path.join(slotDir, ${text(OCCD_LAUNCHER_FILENAME)})
+    }
     if (mode === 'clear-stop-request') {
       try { fs.unlinkSync(path.join(slotDir, ${text(OCCD_STOP_REQUEST_FILENAME)})) } catch (error) { if (error.code !== 'ENOENT') process.exit(1) }
     }
-    const server = path.join(slotDir, ${text(OCCD_SERVER_ENTRY_FILENAME)})
-    const entry = fs.existsSync(server) ? server : path.join(slotDir, ${text(OCCD_LAUNCHER_FILENAME)})
     answer([
       [${text(OCCD_WINDOWS_RUNTIME_MARKER)}, Buffer.from(runtime, 'utf8').toString('base64')].join(' '),
       [${text(OCCD_WINDOWS_ENTRY_MARKER)}, Buffer.from(entry, 'utf8').toString('base64')].join(' '),

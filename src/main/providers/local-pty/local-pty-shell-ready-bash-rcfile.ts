@@ -1,18 +1,18 @@
+import { BASH_CWD_REPORT_BLOCK } from '../../pty/shell-startup/shell-cwd-report'
 /** Bash has one --rcfile wrapper, so login startup, OSC hooks and readiness share this file. */
 import { BASH_PROMPT_COMMAND_COMPOSITION_BLOCK } from '../../pty/shell-startup/bash-prompt-command-composition'
-import { OCC_CLI_POSIX_PATH_RESTORE } from '../../../shared/occ-cli-shell-path'
-import { MANAGED_DATA_ACCOUNT_POSIX_RESTORE } from '../../../shared/managed-data-account-shell'
+import { OCC_CLI_POSIX_PATH_RESTORE } from '../../../shared/shell/launch/occ-cli-shell-path'
+import { MANAGED_DATA_ACCOUNT_POSIX_RESTORE } from '../../../shared/shell/launch/agents/managed-data-account-shell'
 import { WSL_MANAGED_CLI_PATH_RESTORE } from '../../wsl/execution/wsl-managed-cli-path-restore'
 import { getPosixOmpShellWrapper } from '../../pty/shell-startup/omp-shell-wrapper'
-import { getPosixCodexShellLaunchPreflight } from '../../../shared/codex-shell-function'
-import { getPosixClaudeShellFunction } from '../../../shared/claude-shell-function'
+import { getPosixCodexShellLaunchPreflight } from '../../../shared/shell/launch/agents/codex-shell-function'
+import { getPosixClaudeShellFunction } from '../../../shared/shell/launch/agents/claude-shell-function'
 import { getBashStartupCommandPromptBlock } from '../../pty/shell-startup/posix-shell-startup-command'
 import {
   BASH_FEATURE_CHANNEL_BLOCK,
   SHELL_STARTUP_IDENTITY_MARKER_BLOCK
 } from '../../pty/shell-startup/shell-templates'
 import { SHELL_READY_MARKER_ESCAPED } from './local-pty-shell-ready-marker'
-import { BASH_WSL_CWD_REPORT_BLOCK } from '../../wsl/filesystem/wsl-shell-cwd-report'
 
 export function getBashShellReadyRcfileContent(): string {
   return `# OCC bash shell-ready wrapper
@@ -52,23 +52,24 @@ ${getPosixOmpShellWrapper()}
 # Profile scripts must not replace OCC's runtime CODEX_HOME.
 [[ -n "\${OCC_CODEX_HOME:-}" ]] && export CODEX_HOME="\${OCC_CODEX_HOME}"
 ${getPosixCodexShellLaunchPreflight() + getPosixClaudeShellFunction()}
-${BASH_WSL_CWD_REPORT_BLOCK}
+${BASH_CWD_REPORT_BLOCK}
 # OSC 133 C/D clears agent status after interrupted CLIs exit without sending Stop/SessionEnd hooks.
 __occ_initializing_wrapper=1
 __occ_osc133_precmd() {
   local exit_code=$?
   __occ_in_prompt_command=1
+  __occ_osc133_cwd_report
   if [[ -n "\${__occ_in_command:-}" ]]; then
     printf "\\033]133;D;%s\\007" "$exit_code"
     unset __occ_in_command
   fi
   printf "\\033]133;A\\007"
-  __occ_wsl_cwd_report
   return "$exit_code"
 }
 __occ_osc133_prompt_done() {
-  unset __occ_in_prompt_command
+  # functrace runs DEBUG inside the adoption helpers; keep the prompt flag set so they cannot emit C.
   __occ_adopt_outer_debug_trap
+  unset __occ_in_prompt_command
   trap '__occ_osc133_preexec' DEBUG
 }
 __occ_osc133_preexec() {
@@ -102,12 +103,14 @@ __occ_osc133_preexec() {
   __occ_run_user_debug_trap
   [[ -z "\${__occ_in_prompt_command:-}" ]] || return 0
   [[ -z "\${__occ_in_command:-}" ]] || return 0
+  # functrace subshells (e.g. PS0 $(...)) inherit this trap but cannot set __occ_in_command here.
+  (( BASH_SUBSHELL == 0 )) || return 0
   # DEBUG runs per simple command; chained traps may reenter for the same foreground command.
   printf "\\033]133;C\\007"
   __occ_in_command=1
 }
-# Capture $? before the user's PROMPT_COMMAND chain mutates it.
 ${BASH_PROMPT_COMMAND_COMPOSITION_BLOCK}
+# Capture $? before the user's PROMPT_COMMAND chain mutates it.
 __occ_prepend_prompt_command "__occ_osc133_precmd"
 # Mark readiness after user prompt setup without rerunning startup files.
 if [[ -n "$__occ_ready_marker" ]]; then

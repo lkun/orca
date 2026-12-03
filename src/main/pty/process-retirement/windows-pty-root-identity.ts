@@ -1,4 +1,4 @@
-import { queryWindowsProcessLinksFresh } from '../../providers/windows-foreground-process-rows'
+import { queryWindowsProcessLinksFresh } from '../../providers/foreground/windows/process-rows'
 import { readOCCChromiumProcessPids } from './occ-chromium-process-pids'
 
 /** `own` proves ancestry, not PTY identity: a recycled PID under another OCC child still qualifies. */
@@ -17,11 +17,14 @@ export function classifyWindowsTreeKillTarget(
   rootPid: number,
   rows: readonly ProcessLink[],
   ownerPid: number,
-  ownChromiumPids: ReadonlySet<number> = readOCCChromiumProcessPids()
+  ownChromiumPids: ReadonlySet<number> | null = readOCCChromiumProcessPids()
 ): WindowsTreeKillTarget {
   // Never let a corrupt root PID authorize killing OCC itself.
   if (!Number.isInteger(rootPid) || rootPid <= 0 || rootPid === ownerPid) {
     return 'foreign'
+  }
+  if (ownChromiumPids === null) {
+    return 'unknown'
   }
   // Chromium children also reach ownerPid, but must never qualify for PTY teardown.
   if (ownChromiumPids.has(rootPid)) {
@@ -93,7 +96,7 @@ export async function verifyWindowsTreeKillTarget(
   deps: {
     readRows?: WindowsProcessLinkReader
     ownerPid?: number
-    ownChromiumPids?: ReadonlySet<number>
+    ownChromiumPids?: ReadonlySet<number> | null
     platform?: NodeJS.Platform
     timeoutMs?: number
   } = {}
@@ -112,6 +115,6 @@ export async function verifyWindowsTreeKillTarget(
     rootPid,
     rows,
     deps.ownerPid ?? process.pid,
-    deps.ownChromiumPids ?? readOCCChromiumProcessPids()
+    deps.ownChromiumPids !== undefined ? deps.ownChromiumPids : readOCCChromiumProcessPids()
   )
 }

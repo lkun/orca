@@ -40,6 +40,7 @@ export function structuredAgentSessionDeliveryNotices(args: {
   }
   const shown = submissions.some((submission) => submission.dispatchState === 'rejected')
     ? structuredAgentSessionRejectedShownInPlace(submissions, args.commandItemIds ?? NO_COMMANDS)
+        .shown
     : new Set<string>()
   for (const submission of submissions) {
     const id = agentJournalSubmissionKey(submission.clientMessageId)
@@ -57,6 +58,9 @@ export function structuredAgentSessionDeliveryNotices(args: {
           : undefined
       notices.set(id, {
         failureKind: statedByRow ? undefined : fact?.kind,
+        ...(fact?.kind === 'notSignedIn' && !statedByRow
+          ? { signIn: { agentName, ...(fact.account ? { account: fact.account } : {}) } }
+          : {}),
         text: agentSessionWriteNoticeText(
           statedByRow
             ? agentSessionWriteNotDoneParts('send')
@@ -67,4 +71,21 @@ export function structuredAgentSessionDeliveryNotices(args: {
     }
   }
   return notices
+}
+
+/** Relabels rows still sending whose message the provider confirmed; touches only those rows. */
+export function withStructuredAgentSessionProviderReceipts(
+  notices: ReadonlyMap<string, NativeChatDeliveryNotice>,
+  received: ReadonlySet<string>,
+  agentName: string
+): ReadonlyMap<string, NativeChatDeliveryNotice> {
+  let relabeled: Map<string, NativeChatDeliveryNotice> | null = null
+  for (const clientMessageId of received) {
+    const id = agentJournalSubmissionKey(clientMessageId)
+    if (notices.get(id)?.sending) {
+      relabeled ??= new Map(notices)
+      relabeled.set(id, { sending: true, receivedBy: agentName })
+    }
+  }
+  return relabeled ?? notices
 }

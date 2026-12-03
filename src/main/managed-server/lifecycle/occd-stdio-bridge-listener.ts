@@ -23,7 +23,8 @@ type OCCdStdioBridgeChannelFactory = () => Promise<{
 
 export async function listenOCCdStdioBridge(
   options: PortForwardStartOptions,
-  openChannel: OCCdStdioBridgeChannelFactory
+  openChannel: OCCdStdioBridgeChannelFactory,
+  maxChannels = OCCD_STDIO_BRIDGE_MAX_CHANNELS
 ): Promise<StartedPortForward> {
   const sockets = new Set<Socket>()
   const channels = new Set<RemoteCommandChannel>()
@@ -32,7 +33,7 @@ export async function listenOCCdStdioBridge(
   let closed = false
 
   const admitNext = (): void => {
-    while (open < OCCD_STDIO_BRIDGE_MAX_CHANNELS) {
+    while (open < maxChannels) {
       const next = waiting.shift()
       if (!next) {
         return

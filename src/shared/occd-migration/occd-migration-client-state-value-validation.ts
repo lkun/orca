@@ -1,5 +1,5 @@
-import type { WorkspaceHostScope } from '../ui-chrome-types'
-import type { SavedPortForward } from '../ssh-types'
+import type { WorkspaceHostScope } from '../ui-chrome/ui-chrome-types'
+import type { SavedPortForward } from '../remote-runtime/ssh/ssh-types'
 import { requiredRecord } from './occd-migration-dormant-value-validation'
 import { boundedStringArray } from './occd-migration-manifest-fields'
 

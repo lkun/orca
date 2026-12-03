@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { OCCdManagedRestartResult } from '../../../../../../shared/occd-managed-runtime'
-import type { SshManagedServerStatus } from '../../../../../../shared/ssh-types'
+import type { OCCdManagedRestartResult } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import type { SshManagedServerStatus } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '../../../ui/dialog'
-import { getManagedOCCdApi } from '../../runtime-environments/managed-servers/use-managed-server-catalog'
+import { getManagedOCCdApi } from '../../../../runtime/hosts/installation/managed-occd-api-availability'
 
 /** Offered only when the launching SSH session proved ended. */
 export function canRestartSshHostServer(status: SshManagedServerStatus | undefined): boolean {
@@ -109,6 +109,10 @@ function refusalText(result: Exclude<OCCdManagedRestartResult, { outcome: 'resta
   return translate(
     'auto.components.settings.restartServer.terminalsRunning',
     '{{count}} terminals are still running on this host. Close them, then restart OCC’s server.',
-    { count: result.liveSessions }
+    {
+      count: result.liveSessions,
+      defaultValue_one:
+        '{{count}} terminal is still running on this host. Close it, then restart OCC’s server.'
+    }
   )
 }

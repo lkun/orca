@@ -1,12 +1,11 @@
 /** D2c/C6 classify watch exits against fresh running lists and guest incarnation, publishing through onChange. Boot only for visible demand; background work waits for running evidence. Use monotonic timers and reverify after resume. */
-/** D2c/C6 classify watch exits against fresh running lists and guest incarnation, publishing through onChange. Boot only for visible demand; background work waits for running evidence. Use monotonic timers and reverify after resume. */
 import type { WslOCCdConnection } from './wsl-occd-connection-types'
 import { settleExitedDistroRunning } from './wsl-occd-liveness-stopping-poll'
 import { isNoBootRefusal } from './wsl-occd-connection-errors'
 import type { WslOCCdConnectIntent, WslOCCdConnectionStatus } from './wsl-occd-connection-status'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import { recoverWslOCCd, type WslOCCdRecoveryReason } from './wsl-occd-liveness-recovery'
-import { confirmsRunning, gatherWslLivenessEvidence } from './wsl-occd-liveness-evidence'
+import { confirmsRunning, gatherWslLivenessEvidence, revives } from './wsl-occd-liveness-evidence'
 import {
   attachSupervisedWatch,
   cancellableWait,
@@ -14,6 +13,7 @@ import {
   ensureHolderQuietly,
   probeOCCdPort,
   scheduleSupervisedHeartbeat,
+  scheduleSupervisedVerify,
   subscribeWake
 } from './wsl-occd-liveness-monitor'
 import {
@@ -33,9 +33,7 @@ import {
   type WslLivenessEvidence,
   type WslLivenessVerdict
 } from './wsl-occd-liveness-verdict'
-import { WslOCCdReconnectBackoff, wslOCCdVerifyRetryDelayMs } from './wsl-occd-reconnect-backoff'
-
-const VERIFY: Trigger = { source: 'verify' }
+import { WslOCCdReconnectBackoff } from './wsl-occd-reconnect-backoff'
 
 export class WslOCCdLivenessSupervisor {
   private readonly supervised = new Map<string, Supervised>()
@@ -175,19 +173,17 @@ export class WslOCCdLivenessSupervisor {
   }
 
   private scheduleHeartbeat(entry: Supervised): void {
-    scheduleSupervisedHeartbeat(entry, this.schedule, this.now, this.heartbeatMs, (trigger) =>
-      this.trigger(entry, trigger)
+    scheduleSupervisedHeartbeat(
+      entry,
+      this.schedule,
+      this.now,
+      this.heartbeatMs,
+      this.trigger.bind(this, entry)
     )
   }
 
   private scheduleVerify(entry: Supervised): void {
-    entry.timer?.cancel()
-    const delayMs = wslOCCdVerifyRetryDelayMs(entry.verifyStreak)
-    entry.verifyStreak += 1
-    entry.timer = this.schedule(delayMs, () => {
-      entry.timer = null
-      this.trigger(entry, { source: 'verify' })
-    })
+    scheduleSupervisedVerify(entry, this.schedule, () => this.trigger(entry, { source: 'verify' }))
   }
 
   private trigger(entry: Supervised, trigger: Trigger): void {
@@ -283,14 +279,20 @@ export class WslOCCdLivenessSupervisor {
       case 'distro-restarted':
         disarmSupervised(entry)
         return this.recover(entry, 'distro-restarted')
-      case 'occd-exited':
+      case 'occd-exited': {
         disarmSupervised(entry)
-        if (!this.deps.hasUserVisibleWork(entry.distro)) {
+        const generation = entry.generation
+        const visible = await revives(this.deps, entry.distro)
+        if (entry.generation !== generation) {
+          return
+        }
+        if (!visible) {
           // Relaunch without visible demand would defeat managed occd idle exit.
           this.publish(entry, { state: 'idle', terminals: 'unverifiable' })
           return this.deps.manager.retireListener(entry.distro)
         }
         return this.recover(entry, 'occd-exited')
+      }
     }
   }
 
@@ -301,11 +303,12 @@ export class WslOCCdLivenessSupervisor {
       this.publish(entry, { state: 'distro-stopped', terminals: 'exited', recovering: false })
     }
     // Read before the retire: a connect starting during it must make the deferred verify a no-op.
-    const { generation, key } = entry
+    const { generation } = entry
     await this.deps.manager.retireListener(entry.distro)
     // A confirmed stop stays down, even with visible work, until the user or a running distro (E9).
-    const verify = (): unknown => entry.generation === generation && this.trigger(entry, VERIFY)
-    this.deps.deferUntilRunning(entry.distro, `wsl-occd-liveness:${key}`, verify)
+    const verify = () =>
+      entry.generation === generation && this.trigger(entry, { source: 'verify' })
+    this.deps.deferUntilRunning(entry.distro, `wsl-occd-liveness:${entry.key}`, verify)
   }
 
   private async recover(entry: Supervised, reason: WslOCCdRecoveryReason): Promise<void> {

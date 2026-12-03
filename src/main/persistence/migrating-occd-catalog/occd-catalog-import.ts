@@ -1,4 +1,5 @@
 import { MAX_OCCD_MIGRATION_STAGED_CATALOGS } from '../../../shared/occd-migration/occd-migration-staged-catalog-validation'
+import { OCCD_CATALOG_COMMIT_DOMAINS } from './catalog-commit/occd-catalog-commit-domains'
 import { OCCD_MIGRATION_MANIFEST_VERSION } from '../../../shared/occd-migration/occd-migration-manifest-validation'
 import type {
   OCCdMigrationCatalogAbortResult,
@@ -17,17 +18,18 @@ import type {
   OCCdMigrationBlobChunkResult,
   OCCdMigrationBlobDescriptor
 } from '../../../shared/occd-migration/occd-migration-blob-transfer'
-import type { RepoLifecycleOperations } from '../loading-store/repo-lifecycle-operations'
+import type { RepoLifecycleOperations } from '../loading-store/project-catalog/repo-lifecycle-operations'
 import type { StoreRuntimeState } from '../loading-store/store-runtime-state'
-import type { WriteSchedulingOperations } from '../loading-store/write-scheduling'
-import { scheduleSave } from '../loading-store/write-scheduling'
+
+import { scheduleSave } from '../loading-store/profile-writing/write-scheduling'
+import type { WriteSchedulingOperations } from '../loading-store/profile-writing/write-scheduling'
 import {
   applyPreparedOCCdMigrationCatalog,
   assertOCCdMigrationReceiptMatchesManifest,
   assertSameOCCdMigrationManifest,
   prepareOCCdMigrationCatalog,
   type PreparedOCCdMigrationCatalog
-} from './occd-catalog-records'
+} from './catalog-commit/occd-catalog-records'
 import {
   expireOCCdMigrationStages,
   findOCCdMigrationImportReceipt,
@@ -35,7 +37,7 @@ import {
   recordOCCdMigrationCommitWriteGeneration,
   recordOCCdMigrationImportReceipt,
   type OCCdMigrationCommitGenerationRuntime
-} from './occd-catalog-receipt-ledger'
+} from './catalog-commit/occd-catalog-receipt-ledger'
 import {
   abortOCCdMigrationSnapshots,
   assertOCCdMigrationSnapshotsReady,
@@ -43,7 +45,7 @@ import {
   inspectOCCdMigrationSnapshotUploads,
   pruneOCCdMigrationSnapshotStaging,
   stageOCCdMigrationSnapshotChunk
-} from './occd-scrollback-snapshot-transfer'
+} from './terminal-history/occd-scrollback-snapshot-transfer'
 import {
   abortOCCdMigrationBlobs,
   assertOCCdMigrationBlobSetMatches,
@@ -52,14 +54,14 @@ import {
   inspectOCCdMigrationBlobUploads,
   pruneOCCdMigrationBlobStaging,
   stageOCCdMigrationBlobChunk
-} from './occd-migration-blob-staging'
-import { withStagedAutomationRunHistory } from './occd-staged-automation-run-history'
-import { assertOCCdMigrationBlobContentsValid } from './occd-migration-blob-installers'
+} from './blob-transfer/occd-migration-blob-staging'
+import { withStagedAutomationRunHistory } from './catalog-commit/occd-staged-automation-run-history'
+import { assertOCCdMigrationBlobContentsValid } from './blob-transfer/occd-migration-blob-installers'
 import {
   abortOCCdMigrationCatalogByReference,
   committedMigrations,
   stagedManifests
-} from './occd-catalog-reference-abort'
+} from './catalog-commit/occd-catalog-reference-abort'
 
 type OCCdCatalogImportRuntime = OCCdMigrationCommitGenerationRuntime &
   Pick<StoreRuntimeState, 'state' | 'terminalScrollbackSnapshotStorage' | 'occdMigrationBlobRoot'>
@@ -72,6 +74,7 @@ type OCCdCatalogImportContext = {
 }
 
 // Manifests arrive parsed; the RPC boundary verified the digest over the bytes as sent.
+
 export class OCCdCatalogImportPersistence {
   readonly [occdCatalogImportContext]: OCCdCatalogImportContext
 
@@ -90,7 +93,7 @@ export class OCCdCatalogImportPersistence {
     const context = this[occdCatalogImportContext]
     const now = options.now ?? (() => new Date())
     if (expireOCCdMigrationStages(context.runtime.state, now().getTime())) {
-      scheduleSave(context.scheduling)
+      scheduleSave(context.scheduling, ['occdMigrationStagedCatalogs'])
     }
     pruneOCCdMigrationSnapshotStaging(
       stagedManifests(context.runtime.state),
@@ -122,7 +125,7 @@ export class OCCdCatalogImportPersistence {
         stagedAt
       }
     ]
-    scheduleSave(context.scheduling)
+    scheduleSave(context.scheduling, ['occdMigrationStagedCatalogs'])
     return stagedCatalogState(manifest, stagedAt, context.runtime)
   }
 
@@ -182,7 +185,7 @@ export class OCCdCatalogImportPersistence {
     commitOCCdMigrationBlobs(manifest, blobRoot)
     const receipt = commitPreparedCatalog(context, manifest, prepared, options.now)
     const generationBefore = context.runtime.writeGeneration
-    scheduleSave(context.scheduling)
+    scheduleSave(context.scheduling, OCCD_CATALOG_COMMIT_DOMAINS)
     recordOCCdMigrationCommitWriteGeneration(context.runtime, manifest, generationBefore)
     return committedCatalogState(receipt)
   }
@@ -201,7 +204,7 @@ export class OCCdCatalogImportPersistence {
     ).filter((entry) => entry.manifest.migrationId !== manifest.migrationId)
     abortOCCdMigrationSnapshots(manifest, context.runtime.terminalScrollbackSnapshotStorage)
     abortOCCdMigrationBlobs(manifest, context.runtime.occdMigrationBlobRoot)
-    scheduleSave(context.scheduling)
+    scheduleSave(context.scheduling, ['occdMigrationStagedCatalogs'])
     return { ...absentCatalogState(manifest), aborted: true }
   }
 

@@ -2,7 +2,7 @@
 import { moveManagedOCCdLocalPort } from '../../../shared/remote-runtime/host-store/runtime-environment-managed-occd-store'
 import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { getOCCdSshDeployment } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { reserveLocalForwardPort } from '../../ssh/system-transport/system-ssh-forward-port-reservation'
+import { reserveLocalForwardPort } from '../../ssh/system-transport/forwarding/system-ssh-forward-port-reservation'
 import { notifyManagedOCCdPairingRepaired } from './occd-managed-pairing-repaired-listener'
 
 // Reservation reports the bind error code as `cause`; Windows excluded ranges answer EACCES.
@@ -14,9 +14,9 @@ export async function buildOnBindableLocalPort<T>(
   environmentId: string,
   build: () => Promise<T>
 ): Promise<T> {
-  const savedPort = () =>
-    getOCCdSshDeployment(resolveEnvironment(userDataPath, environmentId))?.localPort
-  const saved = savedPort()
+  const savedPort = async () =>
+    getOCCdSshDeployment(await resolveEnvironment(userDataPath, environmentId))?.localPort
+  const saved = await savedPort()
   try {
     return await build()
   } catch (error) {
@@ -24,20 +24,20 @@ export async function buildOnBindableLocalPort<T>(
       throw error
     }
     // A concurrent build moved this server, superseding or failing ours; build on what it saved.
-    if (savedPort() !== saved) {
+    if ((await savedPort()) !== saved) {
       return build()
     }
     if (!(error instanceof Error) || !UNBINDABLE_LOCAL_PORT_CODES.has(error.cause)) {
       throw error
     }
     const localPort = await reserveLocalForwardPort(0)
-    if (savedPort() !== saved) {
+    if ((await savedPort()) !== saved) {
       return build()
     }
     console.warn(
       `[ssh] Moving the tunnel to this host’s OCC server from local port ${saved} to ${localPort}: ${error.message}`
     )
-    moveManagedOCCdLocalPort(userDataPath, environmentId, localPort)
+    await moveManagedOCCdLocalPort(userDataPath, environmentId, localPort)
     // Like a repair, the rebind retires transports and status owners still dialing the old port.
     await notifyManagedOCCdPairingRepaired(environmentId)
     return build()

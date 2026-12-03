@@ -6,7 +6,7 @@ const {
   OCCD_TEMPLATE_TARGETS_DIR,
   occdRipgrepArtifact,
   occdTemplatePackagedRipgrep
-} = require('../../../../src/shared/occd-artifacts.ts')
+} = require('../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts')
 const { verifyPackagedOCCdTemplate } = require('./verify-packaged-occd-template.cjs')
 
 function sha256(path) {
@@ -20,9 +20,9 @@ function compactPackagedOCCdRipgrep(resourcesDir) {
   verifyPackagedOCCdTemplate(resourcesDir)
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   let removedBytes = 0
+  let compactedDarwin = false
   for (const [target, entry] of Object.entries(manifest.targets)) {
-    // Darwin signing rewrites each copy independently; keep their existing signing path.
-    if (target.startsWith('darwin-') || entry.packagedRipgrep) {
+    if (entry.packagedRipgrep) {
       continue
     }
     const filename = occdRipgrepArtifact(target)
@@ -39,16 +39,44 @@ function compactPackagedOCCdRipgrep(resourcesDir) {
       continue
     }
     const duplicate = join(templateDir, OCCD_TEMPLATE_TARGETS_DIR, target, ...filename.split('/'))
+    if (!existsSync(duplicate)) {
+      continue
+    }
     removedBytes += lstatSync(duplicate).size
     unlinkSync(duplicate)
     entry.packagedRipgrep = true
+    if (target.startsWith('darwin-')) {
+      compactedDarwin = true
+    }
   }
   if (removedBytes > 0) {
-    manifest.schemaVersion = 4
+    manifest.schemaVersion = Math.max(manifest.schemaVersion ?? 3, compactedDarwin ? 5 : 4)
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
   }
   verifyPackagedOCCdTemplate(resourcesDir)
   return removedBytes
+}
+
+/** Reseal shared darwin ripgrep binaries after macOS codesigning rewrites them. */
+function resealSignedDarwinPackagedRipgrep(resourcesDir) {
+  const templateDir = join(resourcesDir, 'occd-template')
+  const manifestPath = join(templateDir, OCCD_TEMPLATE_MANIFEST_FILENAME)
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  let updated = false
+  for (const [target, entry] of Object.entries(manifest.targets)) {
+    const filename = occdTemplatePackagedRipgrep(
+      manifest.schemaVersion,
+      target,
+      entry.packagedRipgrep
+    )
+    if (filename?.startsWith('ripgrep/darwin-')) {
+      entry.files[filename] = sha256(join(resourcesDir, ...filename.split('/')))
+      updated = true
+    }
+  }
+  if (updated) {
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
 }
 
 /** Reseal only shared binaries explicitly returned by the Windows signer. */
@@ -70,4 +98,8 @@ function resealSignedPackagedRipgrep(resourcesDir, signedResourcePaths) {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
-module.exports = { compactPackagedOCCdRipgrep, resealSignedPackagedRipgrep }
+module.exports = {
+  compactPackagedOCCdRipgrep,
+  resealSignedDarwinPackagedRipgrep,
+  resealSignedPackagedRipgrep
+}

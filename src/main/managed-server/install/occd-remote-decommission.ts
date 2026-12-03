@@ -17,9 +17,9 @@ import {
 } from '../lifecycle/occd-decommission-transaction'
 import { readRemoteOCCdManagedStopTarget } from '../lifecycle/occd-managed-remote-stop'
 import { settleOCCdDecommissionStop } from '../lifecycle/occd-decommission-stop'
-import type { OCCdSlotOptions } from '../../ssh/occd-recovery-slot'
-import type { OCCdDecommissionResult } from '../../../shared/occd-decommission'
-import type { OCCdTerminalCensus } from '../../../shared/occd-terminal-census'
+import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
+import type { OCCdDecommissionResult } from '../../../shared/remote-runtime/occd-lifecycle/occd-decommission'
+import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 
 type OCCdDecommissionOptions = OCCdSlotOptions & {
   /** Refuse if the host record changed since caller review. */

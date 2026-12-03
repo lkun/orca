@@ -1,14 +1,16 @@
+import type { WslHostDeferredUpdate } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import type { WslOCCdLaunch, WslOCCdDeployOptions } from './wsl-occd-launch-contract'
 /** D1/D2b/D8 reuse SSH installation, activation journals/fences and admission over wsl.exe. C5 pairs through the reported loopback port. */
-import { getAppEnvironment } from '../../../shared/app-environment'
-import type { PairingOffer } from '../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/occd-managed-runtime'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+
+import { OCCD_MANAGED_REMOTE_PORT } from '../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
 import type { ServeReadiness } from '../../server/serve-readiness'
-import type { WslHostDeferredUpdate } from '../../../shared/wsl-host-types'
+
 import { recoverInterruptedOCCdActivation } from '../../managed-server/activation/occd-activation-recovery'
 import { readOCCdActivationRecord } from '../../managed-server/activation/occd-activation-record-store'
-import { materializeOCCdArtifact } from '../../occd/occd-artifact-materializer'
-import type { OCCdHostTransport } from '../../ssh/occd-host-transport'
-import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../../ssh/occd-installed-activation'
+import { materializeOCCdArtifact } from '../../occd/artifact-slots/occd-artifact-materializer'
+import type { OCCdHostTransport } from '../../managed-server/install/occd-host-transport'
+import { OCCD_ACTIVATION_POLICY_REFUSED_CODE } from '../../managed-server/activation/occd-installed-activation'
 import { occdBoundPort } from '../../managed-server/lifecycle/occd-managed-bound-port'
 import {
   isForceableOCCdDeferral,
@@ -19,25 +21,33 @@ import { isWaitingOCCdUpdateDeferral } from '../../managed-server/lifecycle/occd
 import { clearOCCdUpdateFailedThisLaunch } from '../../managed-server/lifecycle/occd-managed-update-failure-memory'
 import type { OCCdUpdateIntent } from '../../managed-server/lifecycle/occd-managed-update-decision'
 import type { OCCdActivationRecord } from '../../managed-server/activation/occd-activation-record'
-import { errorMessage } from '../../../shared/error-message'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { pruneWslOCCdVersionsUntilClean } from './wsl-occd-version-gc-memo'
 import { pruneSupersededOCCdCandidates } from '../../managed-server/lifecycle/occd-managed-version-gc'
-import { wakeAlreadyActiveOCCd } from '../../ssh/occd-already-active-wake'
-import { OCCdActiveReadinessError } from '../../ssh/occd-active-readiness'
+import { wakeAlreadyActiveOCCd } from '../../managed-server/lifecycle/occd-already-active-wake'
+import { OCCdActiveReadinessError } from '../../managed-server/activation/occd-active-readiness'
 import { WslDistroNotRunningError } from './wsl-occd-connection-errors'
-import { deployOCCd, type OCCdDeployOptions } from '../../ssh/occd-remote-deploy'
-import { isWslMoveUnderwayOnHost } from '../../persistence/moving-wsl-projects/wsl-move-running-moves'
+import {
+  deployOCCd,
+  type OCCdDeployOptions
+} from '../../managed-server/install/occd-remote-deploy'
+import { isWslMoveUnderwayOnHost } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-running-moves'
 import { readLocalFullVersion } from '../../managed-server/install/remote-versioned-install'
 import { createWslDistroHolder } from '../discovery/wsl-distro-holder'
-import type { WslDistroHolder } from '../discovery/wsl-distro-holder-types'
-import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
+
+import { defaultWslOCCdEnvironmentId } from './wsl-occd-environment-id'
 import { readWslDistroRegistryIdShared } from '../discovery/wsl-distro-registry-id'
 import type { WslOCCdHostTarget } from './wsl-occd-host-target'
-import { createWslOCCdHostTransport, type WslOCCdHostTransport } from './wsl-occd-host-transport'
+import { createWslOCCdHostTransport } from './wsl-occd-host-transport'
 import { holdWslDistroWithContext } from './wsl-occd-held-context'
 import { deployWslOCCdWithOneFence } from './wsl-occd-one-fence-deploy'
 import { removeFailedFreshWslOCCdInstall } from './wsl-occd-failed-install-removal'
-import { probeWslActiveOCCd, readWslOCCdPid } from './wsl-occd-active-probe'
+import {
+  probeWslActiveOCCd,
+  readWslOCCdPid,
+  type WslOCCdLaunchMode
+} from './wsl-occd-active-probe'
+import { relaunchAsWslHost } from './wsl-occd-host-relaunch'
 import { wslOCCdConnectStateHints } from './wsl-occd-connect-state-snapshot'
 import { readWslOCCdIncumbent, type WslOCCdIncumbent } from './wsl-occd-incumbent'
 import { adoptUnrecordedWslOCCd } from './wsl-occd-instance-adoption'
@@ -51,52 +61,8 @@ import {
 import { withOwnBuildLaunchEnv } from './wsl-occd-own-build-launch-env'
 import { WSL_NODE_RUNTIME_DOWNLOAD_BUDGET } from '../execution/wsl-node-runtime-download-budget'
 
-/** An update this app carries that the host may not take yet; the incumbent keeps serving. */
-export type WslOCCdDeferredUpdate = WslHostDeferredUpdate
-
-export type WslOCCdLaunch =
-  | {
-      outcome: 'ready'
-      distro: string
-      /** The Lxss registration GUID for the deployment record's `distroId`; null if unreadable. */
-      distroId: string | null
-      /** The loopback port occd bound inside the distro (another one when the preferred was taken). */
-      port: number
-      fullVersion: string
-      pid: number | null
-      readiness: ServeReadiness
-      holder: 'adopted' | 'spawned' | 'unverifiable'
-      /** An occd the record did not name (e.g. left by a failed Remove), now recorded. */
-      adoptedInstance?: { version: string; pid: number }
-      /** Set when `fullVersion` is the incumbent because the update must wait. */
-      deferredUpdate?: WslOCCdDeferredUpdate
-    }
-  | ({ outcome: 'deferred'; distro: string } & WslOCCdDeferredUpdate)
-
-export type WslOCCdDeployOptions = {
-  /** The WSL environment's id; keys host-scoped state (wake dedupe). Defaults per distro. */
-  environmentId?: string
-  label?: string
-  /** Defaults to a connect. */
-  intent?: OCCdUpdateIntent
-  signal?: AbortSignal
-  /** Defaults to one created over `userData`; the app should pass its shared instance. */
-  holder?: WslDistroHolder
-  createTransport?: (target: WslOCCdHostTarget) => OCCdHostTransport & { dispose?(): void }
-  readRegistryId?: (distro: string) => Promise<string | null>
-  readIncumbent?: typeof readWslOCCdIncumbent
-  /** This desktop's enrolled pairing, which the incumbent's terminal count authenticates with. */
-  pairedOffer?: PairingOffer | null
-  /** The occd template to deploy from; defaults to the packaged one (the C10 lane swaps it). */
-  templateDir?: string
-  /** A no-boot connect's running check (E9), re-read before any further wake. */
-  requireRunning?: () => Promise<boolean>
-}
-
 /** Until the persisted deployment record (C7) assigns one, the environment is keyed per distro. */
-export function defaultWslOCCdEnvironmentId(distro: string): string {
-  return `wsl:${wslDistroHolderKey(distro)}`
-}
+export { defaultWslOCCdEnvironmentId }
 
 export async function deployAndLaunchWslOCCd(
   distro: string,
@@ -112,7 +78,7 @@ export async function deployAndLaunchWslOCCd(
     distro: name,
     label: options.label ?? name
   }
-  const conn = (options.createTransport ?? defaultTransport)(target)
+  const conn = options.createTransport?.(target) ?? createWslOCCdHostTransport({ target })
   try {
     return await launchOverTransport(name, target, conn, options)
   } finally {
@@ -135,8 +101,9 @@ async function launchOverTransport(
   const holder = options.holder ?? createWslDistroHolder({ userDataPath: userDataPath() })
   // Read GUID alongside deploy; failure leaves the record without one.
   const distroId = (options.readRegistryId ?? readWslDistroRegistryIdShared)(name).catch(() => null)
-  const first = await holdWslDistroWithContext(name, target, conn, holder, signal)
-  const { held, connectState } = first
+  options.onStage?.('starting-distro')
+  const first = await holdWslDistroWithContext(name, target, conn, holder, options)
+  const { connectState, launchIdentity } = first
   let context = first.context
   const hints = wslOCCdConnectStateHints(connectState, context.activationRecord)
   const slot = managedOCCdSlot(context, OCCD_MANAGED_REMOTE_PORT, signal)
@@ -157,6 +124,7 @@ async function launchOverTransport(
   if (adoption.outcome === 'adopted') {
     context = { ...context, activationRecord: adoption.record }
   }
+  options.onStage?.('installing-server')
   const localOCCdDir = await materializeOCCdArtifact(context.serverTarget, {
     signal,
     trustVerificationRecord: true,
@@ -202,7 +170,7 @@ async function launchOverTransport(
       conn,
       localOCCdDir,
       target: context.serverTarget,
-      ...managedOCCdDeployPolicy(context, appVersion, intent),
+      ...managedOCCdDeployPolicy(context, appVersion, intent, options.pastUncountedTerminals),
       ...(incumbent
         ? {
             census: incumbent.census,
@@ -210,10 +178,13 @@ async function launchOverTransport(
             releaseIncumbentAdmission: incumbent.releaseAdmission
           }
         : {}),
-      force: intent === 'force',
+      // Only a confirmed Update anyway passes an uncounted census; plain Force defers it back to that confirm.
+      force: options.pastUncountedTerminals ? true : intent === 'force' && 'live-terminals',
       appVersion,
       recordedNodeRuntimeProbe: true,
+      localWslHost: true,
       nodeRuntimeDownload: WSL_NODE_RUNTIME_DOWNLOAD_BUDGET,
+      onInstallLockWait: options.onInstallLockWait,
       ...extra
     }).catch((error: unknown) => {
       if (!signal?.aborted) {
@@ -242,13 +213,13 @@ async function launchOverTransport(
         return retried
       }
     }
-    const deferredUpdate: WslOCCdDeferredUpdate = {
+    const deferredUpdate: WslHostDeferredUpdate = {
       candidateVersion: deployed.fullVersion,
       code: await wslOCCdDeferralCode(slot, deployed, appVersion),
       reason: deployed.reason,
+      incumbentVersion,
       forceable:
-        isForceableOCCdDeferral(deployed.code) ||
-        deployed.code === OCCD_ACTIVATION_POLICY_REFUSED_CODE
+        isForceableOCCdDeferral(deployed) || deployed.code === OCCD_ACTIVATION_POLICY_REFUSED_CODE
     }
     // Live-terminal deferrals keep the incumbent serving until Update/Force.
     if (
@@ -268,11 +239,16 @@ async function launchOverTransport(
     return { outcome: 'deferred', distro: name, ...deferredUpdate }
   }
   clearOCCdUpdateFailedThisLaunch(failureHost)
+  options.onStage?.('connecting')
+  // A holder, not a let: control flow would not see the probe closure set it.
+  const launch: { mode: WslOCCdLaunchMode } = { mode: 'unknown' }
   const probe = async () => {
     const answer = await probeWslActiveOCCd(context, localOCCdDir, deployed.fullVersion, signal)
     probed = { fullVersion: deployed.fullVersion, pid: answer.pid }
+    launch.mode = answer.launch
     return answer.readiness
   }
+  let notWslHost: WslHostDeferredUpdate | null = null
   let readiness: ServeReadiness
   if (deployed.outcome === 'already-active') {
     // A stopped distro ended the active slot with it; the one-fence deploy already woke it.
@@ -290,6 +266,24 @@ async function launchOverTransport(
       await wakeAlreadyActiveOCCd(slot)
       return probe()
     })
+    // Started without the WSL host marker (#43632): restart it as one when no terminal or chat runs.
+    if (launch.mode === 'other') {
+      const relaunch = await relaunchAsWslHost({
+        environmentId: target.id,
+        context,
+        slot,
+        fullVersion: deployed.fullVersion,
+        paired: options.pairedOffer ?? null,
+        moveRunning: isWslMoveUnderwayOnHost(userDataPath(), name),
+        readIncumbent: options.readIncumbent,
+        reprobe: async () => ({ readiness: await probe(), launch: launch.mode })
+      })
+      if (!relaunch.ready) {
+        return { outcome: 'deferred', distro: name, ...relaunch.deferredUpdate }
+      }
+      readiness = relaunch.readiness ?? readiness
+      notWslHost = relaunch.deferredUpdate
+    }
   } else {
     readiness = await probe()
   }
@@ -299,7 +293,8 @@ async function launchOverTransport(
     activeVersion: deployed.fullVersion,
     readiness
   })
-  return readyLaunch({ fullVersion: deployed.fullVersion, readiness })
+  const ready = await readyLaunch({ fullVersion: deployed.fullVersion, readiness })
+  return notWslHost ? { ...ready, deferredUpdate: notWslHost } : ready
 
   async function readyLaunch(serving: {
     fullVersion: string
@@ -318,16 +313,12 @@ async function launchOverTransport(
       fullVersion: serving.fullVersion,
       pid,
       readiness: serving.readiness,
-      holder: held.outcome,
+      ...launchIdentity,
       ...(adoption.outcome === 'adopted'
         ? { adoptedInstance: { version: adoption.version, pid: adoption.pid } }
         : {})
     }
   }
-}
-
-function defaultTransport(target: WslOCCdHostTarget): WslOCCdHostTransport {
-  return createWslOCCdHostTransport({ target })
 }
 
 function userDataPath(): string {

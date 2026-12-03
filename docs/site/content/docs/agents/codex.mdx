@@ -20,7 +20,7 @@ Many Codex users run multiple accounts to stretch rate limits. OCC's account swi
 
 ## System default vs extra accounts
 
-**System default** uses your real `~/.codex` login (the same home a bare `codex` outside OCC would use). Extra accounts OCC manages get their own home under OCC's account data so credentials and rollouts stay isolated. New Codex launches follow the active account; already-running sessions keep the home they started with until you restart them.
+**System default** uses your real `~/.codex` login (the same home a bare `codex` outside OCC would use). Extra accounts OCC manages get their own home under OCC's account data so credentials and rollouts stay isolated. New Codex launches follow the active account. Open Codex chats move to it before their next message; already-running terminal sessions keep the home they started with until you restart them.
 
 ## Wrapper scripts that set `CODEX_HOME`
 
@@ -40,7 +40,7 @@ When Codex spawns Task subagents, OCC can show them as child rows under the pare
 
 ## Hand off to another agent
 
-From an agent terminal's header or context menu, choose **Hand Off to Another Agent**. OCC starts a fresh agent session (same or different CLI) and injects a bounded handoff prompt from the prior transcript or captured context. The original session is left alone — this is not `codex resume`.
+From an agent terminal's header or context menu, choose **Hand off to agent**. OCC starts a fresh agent session (same or different CLI) and injects a bounded handoff prompt from the prior transcript or captured context. The original session is left alone — this is not `codex resume`.
 
 ## Restart chip
 

@@ -13,23 +13,56 @@ body:
         Please write your issue in English.
 
   - type: dropdown
+    id: where
+    attributes:
+      label: Where were you using OCC?
+      description: Where you saw the bug.
+      options:
+        - Desktop only
+        - Desktop + SSH host
+        - Desktop + OCC server
+        - Desktop + WSL
+        - Mobile app
+        - Web browser
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
     id: os
     attributes:
       label: Operating system
+      description: 'The device you were using. WSL: pick Windows. Phone: pick iOS or Android.'
       options:
         - macOS
         - Windows
         - Linux
+        - iOS
+        - Android
         - Other
     validations:
       required: true
+
+  - type: dropdown
+    id: remote_os
+    attributes:
+      label: Remote host operating system
+      description: Only for SSH, OCC server or web.
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+        - Not sure
+    validations:
+      required: false
 
   - type: input
     id: occ_version
     attributes:
       label: OCC version
-      description: Include the exact OCC version if you can. You can find it in `OCC > About OCC`.
-      placeholder: v0.14.2
+      description: 'macOS: OCC > About OCC. Windows/Linux: Help > About OCC. Mobile: Settings > About.'
+      placeholder: v1.4.2
     validations:
       required: false
 

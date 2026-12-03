@@ -9,8 +9,8 @@ import {
   assertLocalWslScopeMatchesPayload,
   parseLocalWslSource
 } from './occd-migration-wsl-source-validation'
-import type { ProjectGroup } from '../project-group-types'
-import type { Repo } from '../repo-types'
+import type { ProjectGroup } from '../project/groups/project-group-types'
+import type { Repo } from '../repository/repo-types'
 import {
   MAX_OCCD_MIGRATION_FOLDER_WORKSPACES,
   MAX_OCCD_MIGRATION_REPOSITORIES,
@@ -25,7 +25,7 @@ import {
 import {
   assertOCCdMigrationDormantStateReferences,
   parseOCCdMigrationDormantState
-} from '../occd-migration-dormant-state-validation'
+} from './occd-migration-dormant-state-validation'
 
 export { MAX_OCCD_MIGRATION_FOLDER_WORKSPACES, MAX_OCCD_MIGRATION_REPOSITORIES }
 export const OCCD_MIGRATION_MANIFEST_VERSION = 1 as const

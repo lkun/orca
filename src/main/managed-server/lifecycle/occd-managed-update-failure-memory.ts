@@ -29,7 +29,3 @@ export function occdUpdateFailedThisLaunch(host: OCCdUpdateFailureHost): boolean
 export function clearOCCdUpdateFailedThisLaunch(host: OCCdUpdateFailureHost): void {
   failedThisLaunch.delete(key(host))
 }
-
-export function resetOCCdUpdateFailuresForTests(): void {
-  failedThisLaunch.clear()
-}

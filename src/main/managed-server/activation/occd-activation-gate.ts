@@ -27,7 +27,7 @@ export type OCCdActivationExpectation = {
 }
 
 export function evaluateOCCdActivation(
-  readiness: ServeReadiness | null,
+  readiness: Pick<ServeReadiness, 'health' | 'boundEndpoint'> | null,
   expected: OCCdActivationExpectation
 ): OCCdActivationVerdict {
   if (!readiness) {

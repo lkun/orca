@@ -5,7 +5,7 @@ import {
   withActivatedVersion,
   type OCCdActivationRecord
 } from './occd-activation-record'
-import { isSnapshotCaptureCommand } from '../../ssh/occd-snapshot-capture-command'
+import { isSnapshotCaptureCommand } from './testing/occd-snapshot-capture-command'
 import { sshCommandExitError } from '../../ssh/remote-exec/remote-exec-command'
 
 export const OLD = '0.1.0+aa01'

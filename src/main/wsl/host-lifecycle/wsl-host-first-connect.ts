@@ -1,7 +1,7 @@
 /** Before Add persists its record, removal/disable/startup cannot find the connection or detached holder. Every unsuccessful Add must release both here. */
-import { errorMessage } from '../../../shared/error-message'
-import type { WslHostAddResult } from '../../../shared/wsl-host-types'
-import { OCCdHostUnsupportedError } from '../../occd/occd-host-unavailable'
+import { errorMessage } from '../../../shared/errors/error-message'
+import type { WslHostAddResult } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import { OCCdHostUnsupportedError } from '../../occd/diagnostics/occd-host-unavailable'
 import type { WslHostConnector } from './wsl-host-connector-contract'
 import { WslOCCdLaunchDeferredError } from '../occd/wsl-occd-connection-errors'
 import {
@@ -10,7 +10,7 @@ import {
   wslUnsupportedDistroFixMessage
 } from '../discovery/wsl-distro-unsupported'
 import { wslHostAddRefusal } from './wsl-host-add-admission'
-import { RemoteNodeRuntimeSelfTestError } from '../../ssh/occd-remote-node-runtime-report'
+import { RemoteNodeRuntimeSelfTestError } from '../../managed-server/install/occd-remote-node-runtime-report'
 import type { WslOCCdConnection } from '../occd/wsl-occd-connection-types'
 
 type WslHostAddRefusal = Extract<WslHostAddResult, { ok: false }>

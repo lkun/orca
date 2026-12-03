@@ -1,14 +1,14 @@
-import type { NodeRuntimeTarget } from '../../../shared/node-runtime-pin'
+import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
 import type { ServeReadiness } from '../../server/serve-readiness'
 import { readOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import {
   occdSlotDir,
   resolveOCCdSlotIdentity,
   type OCCdSlotOptions
-} from '../../ssh/occd-recovery-slot'
-import { probeActiveOCCdReadiness } from '../../ssh/occd-active-readiness'
+} from '../activation/occd-recovery-slot'
+import { probeActiveOCCdReadiness } from '../activation/occd-active-readiness'
 import { gcOldOCCdVersions } from '../install/occd-remote-gc'
-import { nodeRuntimeStorePins } from '../../ssh/pinned-runtime-host-target'
+import { nodeRuntimeStorePins } from '../install/pinned-runtime-host-target'
 
 /** null proves no daemon; undefined means its version is unknown. */
 export function provenLiveDaemonVersion(readiness: ServeReadiness): string | null | undefined {
