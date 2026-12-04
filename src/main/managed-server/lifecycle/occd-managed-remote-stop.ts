@@ -38,8 +38,25 @@ import {
 
 const LOCK_RECORD_MAX_BYTES = 64 * 1024
 
+export class OCCdManagedStopDispatchExpiredError extends Error {
+  constructor() {
+    super('The admission fence went stale before the stop could be sent. OCCd keeps serving.')
+  }
+}
+
+export function createOCCdManagedStopRequest(
+  context: OCCdManagedStopContext,
+  transactionId: string,
+  admissionDeadline?: number
+): OCCdManagedStopRequest {
+  const request = { ...context, transactionId, retireIdleDaemon: true as const }
+  return admissionDeadline === undefined
+    ? { ...request, schemaVersion: 1 }
+    : { ...request, schemaVersion: 2, admissionDeadline }
+}
+
 export type OCCdManagedStopTarget =
-  | { state: 'ready'; context: OCCdManagedStopContext }
+  | { state: 'ready'; context: OCCdManagedStopContext; fencedManagedStop: boolean }
   | { state: 'refused'; verdict: 'unverifiable'; code: string; reason: string }
 
 function refused(code: string, reason: string): OCCdManagedStopTarget {
@@ -79,6 +96,7 @@ export async function readRemoteOCCdManagedStopTarget(
   }
   return {
     state: 'ready',
+    fencedManagedStop: health.fencedManagedStop === true,
     context: {
       version,
       runtimeId,
@@ -98,10 +116,18 @@ export async function readRemoteOCCdManagedStopTarget(
 
 export async function completeRemoteOCCdManagedStop(
   options: OCCdSlotOptions,
-  request: OCCdManagedStopRequest
+  request: OCCdManagedStopRequest,
+  stillFenced?: () => boolean
 ): Promise<OCCdManagedStopCompletion> {
+  const beforeDispatch =
+    stillFenced &&
+    (() => {
+      if (!stillFenced()) {
+        throw new OCCdManagedStopDispatchExpiredError()
+      }
+    })
   return OCCdManagedStopCompletionSchema.parse(
-    await runSlotCommand(options, request, OCCD_COMPLETE_MANAGED_STOP_FLAG)
+    await runSlotCommand(options, request, OCCD_COMPLETE_MANAGED_STOP_FLAG, beforeDispatch)
   )
 }
 
@@ -118,16 +144,20 @@ export async function cancelRemoteOCCdManagedStop(
 async function runSlotCommand(
   options: OCCdSlotOptions,
   request: OCCdManagedStopRequest,
-  flag: string
+  flag: string,
+  beforeDispatch?: () => void
 ): Promise<unknown> {
   const slotDir = occdSlotDir(options, request.version)
   const output = isWindowsRemoteHost(options.host)
-    ? await runWindowsSlotCommand(options, slotDir, request, flag)
+    ? await runWindowsSlotCommand(options, slotDir, request, flag, beforeDispatch)
     : await execOCCdRemote(
         options,
         `${selectOCCdSlotRuntimeCommand(options.host, slotDir, options.nodePath)} && ` +
           `${selectOCCdSlotEntryCommand(options.host, slotDir)}; ` +
-          `"$occd_runtime" \${occd_entry:+"$occd_entry"} ${flag} ${quotePosixShell(JSON.stringify(request))}`
+          `unset BUN_BE_BUN BUN_OPTIONS; ` +
+          `"$occd_runtime" \${occd_entry:+"$occd_entry"} ${flag} ${quotePosixShell(JSON.stringify(request))}`,
+        options.signal,
+        beforeDispatch
       )
   const line = output
     .trim()
@@ -143,6 +173,22 @@ async function runSlotCommand(
   if (!('transactionId' in parsed) || parsed.transactionId !== request.transactionId) {
     throw new Error('occd managed stop command answered another transaction')
   }
+  if (
+    request.schemaVersion === 2 &&
+    (!('schemaVersion' in parsed) ||
+      parsed.schemaVersion !== 2 ||
+      !('admissionDeadline' in parsed) ||
+      parsed.admissionDeadline !== request.admissionDeadline)
+  ) {
+    throw new Error('occd managed stop command did not confirm the admission deadline')
+  }
+  if (
+    request.schemaVersion === 2 &&
+    flag === OCCD_CANCEL_MANAGED_STOP_FLAG &&
+    (!('outcome' in parsed) || (parsed.outcome !== 'canceled' && parsed.outcome !== 'dispatched'))
+  ) {
+    throw new Error('occd managed stop command did not confirm the stop decision')
+  }
   return parsed
 }
 
@@ -151,7 +197,8 @@ async function runWindowsSlotCommand(
   options: OCCdSlotOptions,
   slotDir: string,
   request: OCCdManagedStopRequest,
-  flag: string
+  flag: string,
+  beforeDispatch?: () => void
 ): Promise<string> {
   const slotAnswer = await execOCCdRemote(
     options,
@@ -176,7 +223,9 @@ async function runWindowsSlotCommand(
         flag,
         OCCD_MANAGED_STOP_REQUEST_FILE_FLAG,
         staged
-      ])
+      ]),
+      options.signal,
+      beforeDispatch
     )
   } catch (error) {
     // Unconfirmed commands may still be reading the staged request.

@@ -14,8 +14,9 @@ import {
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import type { HookDefinition } from '../agent-hooks/installation/configuration/hook-config-schema'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import { buildPosixFormHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildPosixHookPayloadCapture,
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines
@@ -157,7 +158,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
       // Cursor permission hooks reject empty or invalid stdout (#15462).
       `if defined ${CURSOR_HOOK_RESPONSE_ENV} (echo %${CURSOR_HOOK_RESPONSE_ENV}%) else (echo {})`,
       // Refresh endpoints for PTYs that survived an OCC restart.
-      'if defined OCC_AGENT_HOOK_ENDPOINT if exist "%OCC_AGENT_HOOK_ENDPOINT%" call "%OCC_AGENT_HOOK_ENDPOINT%" 2>nul',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
       ...buildWindowsGrokReplayGuardLines(),
       buildWindowsAgentHookPostCommand('cursor'),
@@ -185,18 +186,19 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  spool_hook_event',
     '  exit 0',
     'fi',
-    // Form encoding handles path-bearing IDs; stdin keeps large payloads off the command line.
-    `printf '%s' "$payload" | ${posixCurlCommand()} -sS -X POST "http://127.0.0.1:\${OCC_AGENT_HOOK_PORT}/hook/cursor" \\`,
-    '  --connect-timeout 0.5 --max-time 1.5 \\',
-    '  -H "Content-Type: application/x-www-form-urlencoded" \\',
-    '  -H "X-OCC-Agent-Hook-Token: ${OCC_AGENT_HOOK_TOKEN}" \\',
-    '  --data-urlencode "paneKey=${OCC_PANE_KEY}" \\',
-    '  --data-urlencode "tabId=${OCC_TAB_ID}" \\',
-    '  --data-urlencode "launchToken=${OCC_AGENT_LAUNCH_TOKEN}" \\',
-    '  --data-urlencode "worktreeId=${OCC_WORKTREE_ID}" \\',
-    '  --data-urlencode "env=${OCC_AGENT_HOOK_ENV}" \\',
-    '  --data-urlencode "version=${OCC_AGENT_HOOK_VERSION}" \\',
-    '  --data-urlencode "payload@-" >/dev/null 2>&1 || spool_hook_event',
+    // Form encoding handles path-bearing IDs; stdin and curl -K keep payloads and tokens off argv.
+    ...buildPosixFormHookPostCommand({
+      pathname: '/hook/cursor',
+      includeLaunchToken: true,
+      dataUrlencodeFields: [
+        'paneKey=${OCC_PANE_KEY}',
+        'tabId=${OCC_TAB_ID}',
+        'worktreeId=${OCC_WORKTREE_ID}',
+        'env=${OCC_AGENT_HOOK_ENV}',
+        'version=${OCC_AGENT_HOOK_VERSION}'
+      ],
+      suffix: ' >/dev/null 2>&1 || spool_hook_event'
+    }),
     'exit 0',
     ''
   ].join('\n')

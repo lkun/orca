@@ -259,6 +259,8 @@ export type RpcTypedMethod<TName extends string, TSchema extends ZodType | null,
   readonly params: TSchema
   // Startup phases this method needs; the dispatcher waits for them, bounded (occd only).
   readonly requires?: OCCdFeatureRequirement<RpcParsedParams<TSchema>>
+  /** Set only by defineLayoutWriteMethod. */
+  readonly answersLayoutWrite?: true
   readonly handler: (params: RpcParsedParams<TSchema>, ctx: RpcContext) => TResult
 }
 
@@ -295,6 +297,7 @@ type RpcMethodWithParams<P> = {
   readonly requires?: OCCdFeatureRequirement<P>
   // Set only by defineOrchestrationMethod, whose checked handler the registry requires.
   readonly orchestrationAccess?: OrchestrationMethodAccessDeclaration
+  readonly answersLayoutWrite?: true
   readonly handler: (params: P, ctx: RpcContext) => unknown
 }
 

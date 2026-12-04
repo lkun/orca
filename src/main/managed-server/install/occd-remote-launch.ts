@@ -14,7 +14,10 @@ import {
   type RemoteHostPlatform
 } from '../../ssh/remote-host/ssh-remote-platform'
 import { RELAY_REMOTE_DIR } from './remote-install-root'
-import { OCCD_WSL_HOST_ENV } from '../../../shared/remote-runtime/serve-supervisor/occd-server-launch-env'
+import {
+  OCCD_AGENT_HOOK_FRESH_HOST_ENV,
+  OCCD_WSL_HOST_ENV
+} from '../../../shared/remote-runtime/serve-supervisor/occd-server-launch-env'
 import {
   assertPosixOCCdHost as assertPosixHost,
   OCCD_LOG_FILENAME,
@@ -55,6 +58,8 @@ export type OCCdLaunchSpec = {
   port: number
   /** Shared activation fence; managed SSH launches may idle out. */
   activationRoot: string
+  /** The deploy found no OCC folder on this host before its first write. */
+  agentHookFreshHost?: true
 }
 
 /** Older occd versions ignore these launch variables. */
@@ -65,6 +70,9 @@ export function occdManagedLaunchEnv(
   const e2eTimeout = readOCCdE2EIdleTimeoutMs(env)
   return [
     [OCCD_MANAGED_ACTIVATION_ROOT_ENV, spec.activationRoot],
+    ...(spec.agentHookFreshHost
+      ? [[OCCD_AGENT_HOOK_FRESH_HOST_ENV, '1'] satisfies [string, string]]
+      : []),
     ...(e2eTimeout === null
       ? []
       : [[OCCD_E2E_IDLE_TIMEOUT_ENV, String(e2eTimeout)] satisfies [string, string]])
@@ -140,7 +148,7 @@ export function occdLaunchCommand(
       ? setsidLaunchTail(spec, readiness, log, pidFile, launchEnv, hostEnv)
       : [
           // Open redirects under 077 before restoring daemon login umask.
-          '{ umask "$occd_login_umask" &&',
+          '{ umask "$occd_login_umask" && unset BUN_BE_BUN BUN_OPTIONS &&',
           ...launchEnv,
           // exec keeps $! equal to runtime PID; in-place launcher loading also preserves older clients’ argv checks.
           'exec nohup "$occd_runtime" $occd_runtime_flags $occd_launch_v8_flags ${occd_launch_entry:+"$occd_launch_entry"}',
@@ -171,7 +179,7 @@ function setsidLaunchTail(
     ...hostEnv.map(launchEnvAssignment),
     'sh -c \'occd_detach() { if setsid -f true >/dev/null 2>&1; then setsid -f "$@"; ' +
       'else setsid "$@" & fi; }; occd_detach "$@"\' occd-detach',
-    `sh -c '${writeOCCdPidAtomicallyCommand('$$', '$1')} && umask "$2" && shift 2 && exec "$@"' occd-launch ${pidFile}`,
+    `sh -c '${writeOCCdPidAtomicallyCommand('$$', '$1')} && umask "$2" && shift 2 && unset BUN_BE_BUN BUN_OPTIONS && exec "$@"' occd-launch ${pidFile}`,
     '"$occd_login_umask"',
     '"$occd_runtime" $occd_runtime_flags $occd_launch_v8_flags ${occd_launch_entry:+"$occd_launch_entry"}',
     `--json --bind ${quotePosixShell(spec.bindHost)} --port ${String(spec.port)}`,

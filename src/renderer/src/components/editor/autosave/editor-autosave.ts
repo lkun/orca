@@ -16,12 +16,14 @@ export const OCC_EDITOR_EXTERNAL_FILE_CHANGE_EVENT = 'occ:editor-external-file-c
 export const OCC_EDITOR_SAVE_FILE_EVENT = 'occ:editor-save-file'
 export const OCC_EDITOR_SAVE_AND_CLOSE_EVENT = 'occ:save-and-close'
 export const OCC_EDITOR_FILE_SAVED_EVENT = 'occ:editor-file-saved'
-// Drop sibling content caches when their disk baseline advances without cached text.
+// Refresh sibling caches when their disk baseline advances.
 export const OCC_EDITOR_FILE_CACHE_STALE_EVENT = 'occ:editor-file-cache-stale'
 
-export function notifyEditorFileCacheStale(fileId: string): void {
+export function notifyEditorFileCacheStale(fileId: string, savedContent?: string): void {
   window.dispatchEvent(
-    new CustomEvent<{ fileId: string }>(OCC_EDITOR_FILE_CACHE_STALE_EVENT, { detail: { fileId } })
+    new CustomEvent<{ fileId: string; savedContent?: string }>(OCC_EDITOR_FILE_CACHE_STALE_EVENT, {
+      detail: { fileId, savedContent }
+    })
   )
 }
 export const OCC_EDITOR_REQUEST_CMD_SAVE_EVENT = 'occ:editor-request-cmd-save'

@@ -17,9 +17,11 @@ import {
   type OCCdDecommissionTransaction
 } from '../lifecycle/occd-decommission-transaction'
 import { errorMessage } from '../../../shared/errors/error-message'
+import type { OCCdCandidateProcess } from './occd-foreground-candidate-process'
 import { RELAY_INSTALL_LOCK_NAME } from '../../../shared/remote-runtime/relay/relay-install-lock-name'
 import { RELAY_REMOTE_DIR } from '../install/remote-install-root'
 import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
+import type { OCCdManagedStopRequest } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 
 export const OCCD_ACTIVATION_TRANSACTION_FILENAME = 'transaction.json'
 export const OCCD_ACTIVATION_TRANSACTION_DIRNAME = '.occd-activation-transaction'
@@ -68,6 +70,8 @@ export type OCCdActivateTransaction = {
   recordBefore: OCCdActivationRecord
   recordAfter: OCCdActivationRecord | null
   snapshot: OCCdSnapshotVerdict
+  /** A foreground candidate has no slot PID file; journaled before it may take the profile. */
+  candidateProcess?: OCCdCandidateProcess
 }
 
 export type OCCdRollbackTransaction = {
@@ -87,6 +91,7 @@ export type OCCdRollbackTransaction = {
   recordBefore: OCCdActivationRecord
   recordAfter: OCCdActivationRecord
   rescue: OCCdSnapshotVerdict
+  stopRequest?: OCCdManagedStopRequest
 }
 
 export type OCCdActivationTransaction =

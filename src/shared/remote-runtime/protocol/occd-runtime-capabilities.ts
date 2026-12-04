@@ -1,5 +1,6 @@
 // Older hosts lack terminalCensus; absent capability means unverifiable, never zero terminals.
 export const OCCD_TERMINAL_CENSUS_RUNTIME_CAPABILITY = 'occd.terminal-census.v1' as const
+export const OCCD_MANAGED_STOP_FENCE_RUNTIME_CAPABILITY = 'occd.managed-stop-fence.v1' as const
 
 // Absent capability refuses migration operations instead of calling missing methods on older hosts.
 export const OCCD_MIGRATION_CATALOG_RUNTIME_CAPABILITY = 'occd.migration-catalog.v1' as const
@@ -49,6 +50,7 @@ export const IDLE_PASSIVE_CONTROL_CLIENT_CAPABILITY = 'client.idle-passive-contr
 export const OCCD_RUNTIME_CAPABILITIES = [
   OCCD_STALE_LOCK_RECLAIM_RUNTIME_CAPABILITY,
   OCCD_TERMINAL_CENSUS_RUNTIME_CAPABILITY,
+  OCCD_MANAGED_STOP_FENCE_RUNTIME_CAPABILITY,
   OCCD_MIGRATION_CATALOG_RUNTIME_CAPABILITY,
   OCCD_MIGRATION_CATALOG_ABORT_BY_REFERENCE_RUNTIME_CAPABILITY,
   HOST_ACCOUNT_LAUNCH_ENV_RUNTIME_CAPABILITY,

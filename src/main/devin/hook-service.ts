@@ -11,11 +11,12 @@ import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text
 import { writeHooksJsonRemote } from '../agent-hooks/installation/configuration/hooks-json-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildPosixHookPayloadCapture,
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/installation/scripts/hook-stdin-contract'
-import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import { buildPosixFormHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import {
   applyDevinManagedHooks,
   DEVIN_EVENTS,
@@ -40,9 +41,9 @@ function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
-      'setlocal',
+      'setlocal DisableDelayedExpansion',
       // Refresh endpoint credentials for PTYs that outlive an OCC restart.
-      'if defined OCC_AGENT_HOOK_ENDPOINT if exist "%OCC_AGENT_HOOK_ENDPOINT%" call "%OCC_AGENT_HOOK_ENDPOINT%" 2>nul',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
       buildWindowsAgentHookPostCommand('devin'),
       'exit /b 0',
@@ -63,19 +64,19 @@ function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     '  spool_hook_event',
     '  exit 0',
     'fi',
-    // Form encoding handles filesystem paths containing quotes or newlines.
-    // stdin keeps large payloads off the command line to avoid EDR false positives.
-    `printf '%s' "$payload" | ${posixCurlCommand()} -sS -X POST "http://127.0.0.1:\${OCC_AGENT_HOOK_PORT}/hook/devin" \\`,
-    '  --connect-timeout 0.5 --max-time 1.5 \\',
-    '  -H "Content-Type: application/x-www-form-urlencoded" \\',
-    '  -H "X-OCC-Agent-Hook-Token: ${OCC_AGENT_HOOK_TOKEN}" \\',
-    '  --data-urlencode "paneKey=${OCC_PANE_KEY}" \\',
-    '  --data-urlencode "tabId=${OCC_TAB_ID}" \\',
-    '  --data-urlencode "launchToken=${OCC_AGENT_LAUNCH_TOKEN}" \\',
-    '  --data-urlencode "worktreeId=${OCC_WORKTREE_ID}" \\',
-    '  --data-urlencode "env=${OCC_AGENT_HOOK_ENV}" \\',
-    '  --data-urlencode "version=${OCC_AGENT_HOOK_VERSION}" \\',
-    '  --data-urlencode "payload@-" >/dev/null 2>&1 || spool_hook_event',
+    // Form encoding handles filesystem paths containing quotes or newlines; stdin and -K keep payloads and tokens off argv.
+    ...buildPosixFormHookPostCommand({
+      pathname: '/hook/devin',
+      includeLaunchToken: true,
+      dataUrlencodeFields: [
+        'paneKey=${OCC_PANE_KEY}',
+        'tabId=${OCC_TAB_ID}',
+        'worktreeId=${OCC_WORKTREE_ID}',
+        'env=${OCC_AGENT_HOOK_ENV}',
+        'version=${OCC_AGENT_HOOK_VERSION}'
+      ],
+      suffix: ' >/dev/null 2>&1 || spool_hook_event'
+    }),
     'exit 0',
     ''
   ].join('\n')

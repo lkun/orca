@@ -26,9 +26,7 @@ function canHostProviderSpawn(): boolean {
   ) {
     return false
   }
-  return /\/(?:OCC Agents|OCC Terminal Host)\.app\/Contents\/MacOS\/(?:OCC Agents|occ-terminal-host)$/.test(
-    process.execPath
-  )
+  return process.execPath.endsWith('/OCC Agents.app/Contents/MacOS/OCC Agents')
 }
 
 export async function runRelayDaemonEntry(argv = process.argv.slice(2)): Promise<void> {

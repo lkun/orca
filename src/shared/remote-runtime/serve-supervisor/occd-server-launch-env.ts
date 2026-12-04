@@ -13,10 +13,8 @@ export const OCC_SERVE_APPIMAGE_ENV = 'OCC_SERVE_APPIMAGE'
 /** Set by local `occ serve`: this server shares the desktop's profile, so it asks like the desktop. */
 export const OCC_SERVE_DESKTOP_PROFILE_ENV = 'OCC_SERVE_DESKTOP_PROFILE'
 
-/** Remote and WSL servers have no card, so they keep installing every agent; local serve never grants. */
-export function occdGrantsUnaskedAgentHooks(env: NodeJS.ProcessEnv): boolean {
-  return env[OCC_SERVE_DESKTOP_PROFILE_ENV] !== '1'
-}
+/** Set by the desktop that deployed this server after it found no OCC folder on the host. */
+export const OCCD_AGENT_HOOK_FRESH_HOST_ENV = 'OCC_AGENT_HOOK_FRESH_HOST'
 
 /**
  * What a client puts in a server's launch env. A user's own `occd` started from one of the
@@ -33,5 +31,7 @@ export const OCCD_SERVER_LAUNCH_ENV_KEYS = [
   // A user's own occd must look up its own installed app.
   OCC_SERVE_APPIMAGE_ENV,
   // A user's own occd has its own profile.
-  OCC_SERVE_DESKTOP_PROFILE_ENV
+  OCC_SERVE_DESKTOP_PROFILE_ENV,
+  // A user's own occd proves its own host.
+  OCCD_AGENT_HOOK_FRESH_HOST_ENV
 ] as const

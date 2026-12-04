@@ -1,6 +1,7 @@
 /** Explicit lock recovery for cases automatic startup cannot judge, such as shared-home reboot (#32177).
  * Dependency-free so clients, CLI and launcher share the command/result. */
 import { quotePosixShellUnlessPlain } from '../../shell/launch/shell-argument-quoting'
+import { isBunCompiledExecutable } from '../../runtime/bun-compiled-executable'
 
 export const OCCD_RECLAIM_STALE_LOCK_FLAG = '--reclaim-stale-lock'
 export const OCCD_STALE_LOCK_DATA_ROOT_FLAG = '--data-root'
@@ -35,8 +36,11 @@ export function occdStaleLockReclaimCommand(
   dataRoot: string,
   runtime: OCCdReclaimHintRuntime | null
 ): string {
-  const program = runtime?.entry
-    ? `${quotePosixShellUnlessPlain(runtime.execPath)} ${quotePosixShellUnlessPlain(runtime.entry)}`
-    : 'occ serve'
+  const program =
+    runtime?.entry && isBunCompiledExecutable(runtime.entry)
+      ? quotePosixShellUnlessPlain(runtime.execPath)
+      : runtime?.entry
+        ? `${quotePosixShellUnlessPlain(runtime.execPath)} ${quotePosixShellUnlessPlain(runtime.entry)}`
+        : 'occ serve'
   return `${program} ${OCCD_RECLAIM_STALE_LOCK_FLAG} ${OCCD_STALE_LOCK_DATA_ROOT_FLAG} ${quotePosixShellUnlessPlain(dataRoot)}`
 }

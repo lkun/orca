@@ -22,7 +22,17 @@ export function readOCCdManagedStopDecision(
 export function claimOCCdManagedStopDecision(
   input: OCCdManagedStopRequest,
   decision: OCCdManagedStopDecisionValue
-): OCCdManagedStopDecisionValue {
+): OCCdManagedStopDecisionValue
+export function claimOCCdManagedStopDecision(
+  input: OCCdManagedStopRequest,
+  decision: OCCdManagedStopDecisionValue,
+  mayClaim: () => boolean
+): OCCdManagedStopDecisionValue | null
+export function claimOCCdManagedStopDecision(
+  input: OCCdManagedStopRequest,
+  decision: OCCdManagedStopDecisionValue,
+  mayClaim?: () => boolean
+): OCCdManagedStopDecisionValue | null {
   const request = OCCdManagedStopRequestSchema.parse(input)
   const path = occdStopReceiptPath(request, 'decision')
   const staged = `${path}.${process.pid}.${randomUUID()}.staged`
@@ -37,18 +47,28 @@ export function claimOCCdManagedStopDecision(
     throw new Error('occd_managed_stop_decision_permissions_unconfirmed')
   }
   try {
-    linkSync(staged, path)
-    return decision
-  } catch (error) {
-    if (!hasErrorCode(error, 'EEXIST')) {
-      throw error
+    const canClaim = mayClaim?.() ?? true
+    if (canClaim) {
+      try {
+        linkSync(staged, path)
+        return decision
+      } catch (error) {
+        if (!hasErrorCode(error, 'EEXIST')) {
+          throw error
+        }
+      }
     }
+    // Expiration prevents a new claim. A committed decision still owns the stop.
     const standing = readOCCdManagedStopDecision(request)
-    if (!standing) {
+    if (!standing && canClaim) {
       throw new Error('occd_managed_stop_decision_unverifiable')
     }
     return standing
   } finally {
-    rmSync(staged, { force: true })
+    try {
+      rmSync(staged, { force: true })
+    } catch (error) {
+      console.warn('[occd] could not remove staged managed-stop decision:', error)
+    }
   }
 }

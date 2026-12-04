@@ -128,7 +128,8 @@ export abstract class OCCRuntimeWithActivateManagedWorktree extends OCCRuntimeWi
         sleepingAgentWake = phoneWakeReport(
           records?.sleepingAgentSessionsByPaneKey,
           worktreeId,
-          Boolean(this.hasAuthoritativeWindow())
+          Boolean(this.hasAuthoritativeWindow()),
+          (paneKey) => this.mainHoldsSleptPane(worktreeId, paneKey)
         )
       }
     }
@@ -227,7 +228,11 @@ export abstract class OCCRuntimeWithActivateManagedWorktree extends OCCRuntimeWi
     return recordCreatedWorktreeLineageState(this.store, worktree, lineageResolution)
   }
 
-  protected pasteStartupDraftWhenReady(handle: string, draft: WorktreeStartupDraftPaste): void {
+  protected pasteStartupDraftWhenReady(
+    handle: string,
+    draft: WorktreeStartupDraftPaste,
+    onNotPasted?: () => void
+  ): void {
     pasteStartupDraftInCustody(
       {
         readiness: this.getWorktreeStartupReadinessHost(),
@@ -235,10 +240,15 @@ export abstract class OCCRuntimeWithActivateManagedWorktree extends OCCRuntimeWi
         readPty: (ptyId) => this.ptysById.get(ptyId),
         lifecycleSignal: (ptyId) => this.getPtyLifecycleSignal(ptyId),
         isStopRequested: (ptyId) => this.isPtyStopRequested(ptyId),
+        readForeground: (ptyId, agent) =>
+          this.ptysById.get(ptyId)?.connectionId
+            ? this.readCommandMarkForeground(ptyId, agent)
+            : this.readLaunchedAgentForeground(ptyId, agent),
         assertRewrittenAllowed: (text) => this.assertRewrittenTerminalTextAllowed(text)
       },
       handle,
-      draft
+      draft,
+      onNotPasted
     )
   }
 

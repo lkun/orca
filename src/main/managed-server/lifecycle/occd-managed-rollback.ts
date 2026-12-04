@@ -16,6 +16,7 @@ import { readRemoteOCCdBuildHash } from '../install/occd-remote-build-hash'
 import { rollbackOCCd } from '../install/occd-remote-rollback'
 import { collectManagedTerminalCensus } from './occd-terminal-census-client'
 import { updateTerminalCounts } from '../activation/occd-fenced-stop'
+import { rollbackLiveChatRefusal } from './occd-rollback-admission'
 import { findIncompleteManagedOCCdMigration } from './occd-managed-migration-status'
 import { latestOCCdMigrationInto } from '../../persistence/migrating-occd-catalog/cutover-journals/occd-migration-rollback-mark'
 import { refreshMaintainedOCCdPairing } from './occd-maintenance-pairing-refresh'
@@ -50,12 +51,15 @@ export async function rollbackManagedOCCdEnvironment(
       }
       const slot = managedOCCdSlot(context, deployment.remotePort, args.signal)
       const targetDir = managedOCCdInstallDir(context, target)
-      const targetBuildHash = await readRemoteOCCdBuildHash(slot, targetDir)
       const { countFirst, ...recount } = updateTerminalCounts((options) =>
         collectManagedTerminalCensus(userDataPath, environment, record, undefined, options)
       )
       // Recount under lock before rollback stop; this initial census closes no admission.
       const census = await countFirst()
+      const chats = rollbackLiveChatRefusal(census)
+      if (chats) {
+        return chats
+      }
       // Require idle because this client cannot prove the older build's daemon protocol attaches to live terminals.
       if (census.liveSessions !== 0) {
         return {
@@ -70,6 +74,7 @@ export async function rollbackManagedOCCdEnvironment(
               : 'Close the terminals running on this server before rolling it back.'
         }
       }
+      const targetBuildHash = await readRemoteOCCdBuildHash(slot, targetDir)
       const result = await rollbackOCCd({
         ...slot,
         record,

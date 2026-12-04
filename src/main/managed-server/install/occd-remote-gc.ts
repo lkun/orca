@@ -8,6 +8,7 @@ import { OCCD_INSTALL_MODEL } from './remote-install-model'
 import { gcOldRemoteInstallVersions } from './remote-install-gc'
 import {
   occdGcPinnedDirNames,
+  occdInstallDirNames,
   type OCCdActivationRecord
 } from '../activation/occd-activation-record'
 import {
@@ -36,6 +37,10 @@ type OCCdGcOptions = {
   record: OCCdActivationRecord
   /** A live daemon can still execute an outgoing bundle no longer active or previous; keep its bytes. */
   liveDaemonVersion?: string | null
+  /** Further versions something still executes from, such as older daemon generations. */
+  extraPinnedVersions?: readonly string[]
+  /** Also collect unpinned, idle partial slots whose install lock is open. */
+  removeIncomplete?: boolean
   /** Current executable hashes both pin runtimes and authorize runtime-store GC. */
   nodeRuntimePins?: readonly string[]
   /** Keep complete builds staged this recently; another desktop's deferred update may still want its own. */
@@ -65,6 +70,7 @@ export async function gcOldOCCdVersions(options: OCCdGcOptions): Promise<boolean
     {
       pinnedDirNames: [
         ...occdGcPinnedDirNames(options.record, options.liveDaemonVersion),
+        ...occdInstallDirNames(options.extraPinnedVersions ?? []),
         ...transaction.dirNames
       ],
       // Screen Windows candidates together, then recheck dead candidates individually under the GC claim.
@@ -79,7 +85,9 @@ export async function gcOldOCCdVersions(options: OCCdGcOptions): Promise<boolean
               }
             }
           : {}),
-      isDirLive: (dir) => isOCCdInstallDirLive(options, dir)
+      isDirLive: (dir) => isOCCdInstallDirLive(options, dir),
+      ...(options.removeIncomplete ? { removeIncomplete: true } : {}),
+      signal: options.signal
     }
   )
   // Remove slots before runtimes so their references are released first.

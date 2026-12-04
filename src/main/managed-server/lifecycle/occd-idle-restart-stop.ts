@@ -12,7 +12,10 @@ import { readOCCdActivationRecord } from '../activation/occd-activation-record-s
 import { runFencedStop, type updateTerminalCounts } from '../activation/occd-fenced-stop'
 import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
-import { readRemoteOCCdManagedStopTarget } from './occd-managed-remote-stop'
+import {
+  createOCCdManagedStopRequest,
+  readRemoteOCCdManagedStopTarget
+} from './occd-managed-remote-stop'
 import { stopIncumbentBehindTerminalBarrier } from './occd-rollback-terminal-barrier'
 
 export type OCCdIdleRestartStop =
@@ -52,18 +55,41 @@ async function recountThenStop(
   lock: OCCdActivationLockControl,
   counts: RestartCounts
 ): Promise<OCCdIdleRestartStop> {
+  // Check the slot under the lock before asking that same runtime for a fence.
+  const active = (await readOCCdActivationRecord(slot)).active
+  if (!active) {
+    return { state: 'kept', reason: 'This host has no activated OCC server.' }
+  }
+  const target = await readRemoteOCCdManagedStopTarget(slot, active)
+  if (target.state === 'refused') {
+    return { state: 'kept', reason: target.reason }
+  }
+  const transactionId = randomUUID()
   const fenced = await runFencedStop({
     ...counts,
+    admissionFenceId: target.fencedManagedStop ? transactionId : undefined,
     now: Date.now,
     refuse: (census): OCCdIdleRestartStop | null => {
       if (census.liveSessions !== 0) {
         return { state: 'terminals-running', liveSessions: census.liveSessions }
       }
-      const otherWork = counts.refuseOtherWork?.(census) ?? null
+      const otherWork =
+        counts.refuseOtherWork?.(census) ??
+        ((census.chatSessions ?? 0) > 0
+          ? 'Chats are running on this server. Close them before restarting it.'
+          : target.fencedManagedStop && census.chatSessions !== 0
+            ? 'OCC could not verify that the server has no running chats. Retry when the host answers.'
+            : null)
       return otherWork === null ? null : { state: 'kept', reason: otherWork }
     },
     stale: (): OCCdIdleRestartStop => STALE_COUNT,
-    stop: (stillFenced) => stopRetiringIdleDaemon(slot, lock, stillFenced),
+    stop: (stillFenced, deadline) =>
+      stopRetiringIdleDaemon(
+        slot,
+        lock,
+        createOCCdManagedStopRequest(target.context, transactionId, deadline),
+        stillFenced
+      ),
     // Woken servers start with admission open; only unsent stops need reopening.
     stopMayHaveBeenSent: (outcome) =>
       outcome.state === 'retired' ||
@@ -81,29 +107,17 @@ const STALE_COUNT: OCCdIdleRestartStop = {
 async function stopRetiringIdleDaemon(
   slot: OCCdSlotOptions,
   lock: OCCdActivationLockControl,
+  request: ReturnType<typeof createOCCdManagedStopRequest>,
   stillFenced: () => boolean
 ): Promise<OCCdIdleRestartStop> {
-  // Other clients may change the active slot; reread under the fence.
-  const active = (await readOCCdActivationRecord(slot)).active
-  if (!active) {
-    return { state: 'kept', reason: 'This host has no activated OCC server.' }
-  }
-  const target = await readRemoteOCCdManagedStopTarget(slot, active)
-  if (target.state === 'refused') {
-    return { state: 'kept', reason: target.reason }
-  }
-  // Expired census fences may have admitted terminals; do not stop after expiry.
-  if (!stillFenced()) {
-    return STALE_COUNT
-  }
-  const barrier = await stopIncumbentBehindTerminalBarrier(slot, randomUUID(), target.context)
+  const barrier = await stopIncumbentBehindTerminalBarrier(slot, request, stillFenced)
   switch (barrier.state) {
     case 'retired':
-      return { state: 'retired', version: active }
+      return { state: 'retired', version: request.version }
     case 'unproven':
       return {
         state: 'daemon-kept',
-        version: active,
+        version: request.version,
         reason:
           'This host’s OCC server restarted, but its terminal daemon kept running because a terminal ' +
           'was open at the stop, so terminals may still lack local network access.'

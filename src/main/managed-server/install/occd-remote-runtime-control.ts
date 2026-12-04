@@ -54,7 +54,8 @@ export type OCCdRemoteExecTarget = {
 export async function execOCCdRemote(
   target: OCCdRemoteExecTarget,
   command: string,
-  signal = target.signal
+  signal = target.signal,
+  beforeDispatch?: () => void
 ): Promise<string> {
   const fence = currentOCCdFence()
   const run = (line: string): Promise<string> =>
@@ -64,15 +65,18 @@ export async function execOCCdRemote(
     })
   try {
     if (!fence) {
+      beforeDispatch?.()
       return await run(command)
     }
     if (!isWindowsRemoteHost(target.host)) {
+      beforeDispatch?.()
       return await run(`${posixOCCdFenceGuard(fence)} ${command}`)
     }
     // Host ops check ownership internally; other commands need a preceding check.
     if (!command.includes(OCCD_WINDOWS_FENCE_ARG) && target.remoteHome) {
       await run(occdWindowsHomeOpCommand(target.host, target.remoteHome, 'fence-check', []))
     }
+    beforeDispatch?.()
     return await run(command)
   } catch (error) {
     if (isUnconfirmedSshCommandTermination(error)) {
@@ -108,9 +112,14 @@ export async function launchOCCdAndAwaitReadiness(
   target: OCCdRemoteExecTarget & {
     readinessTimeoutMs?: number
     sleep?: (ms: number) => Promise<void>
+    /** The deploy found no OCC folder on this host before its first write. */
+    agentHookFreshHost?: true
   },
-  spec: OCCdLaunchSpec
+  launchSpec: OCCdLaunchSpec
 ): Promise<OCCdReadinessParse> {
+  const spec: OCCdLaunchSpec = target.agentHookFreshHost
+    ? { ...launchSpec, agentHookFreshHost: true }
+    : launchSpec
   if (isWindowsRemoteHost(target.host)) {
     const slotAnswer = await execOCCdRemote(
       target,

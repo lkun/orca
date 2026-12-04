@@ -5,7 +5,7 @@ import {
 } from './occd-managed-remote-stop'
 import { settleOCCdDecommissionStop } from './occd-decommission-stop'
 import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
-import type { OCCdManagedStopContext } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
+import type { OCCdManagedStopRequest } from '../../../shared/remote-runtime/occd-lifecycle/occd-stop-request'
 
 type OCCdRollbackBarrier =
   | { state: 'retired' }
@@ -33,15 +33,10 @@ export async function readOCCdRollbackBarrierTarget(
 
 export async function stopIncumbentBehindTerminalBarrier(
   options: OCCdSlotOptions,
-  transactionId: string,
-  context: OCCdManagedStopContext
+  request: OCCdManagedStopRequest,
+  stillFenced: () => boolean
 ): Promise<OCCdRollbackBarrier> {
-  const settlement = await settleOCCdDecommissionStop(options, {
-    schemaVersion: 1,
-    transactionId,
-    ...context,
-    retireIdleDaemon: true
-  })
+  const settlement = await settleOCCdDecommissionStop(options, request, stillFenced)
   if (settlement.state === 'withdrawn' || settlement.state === 'unsettled') {
     return { state: settlement.state, reason: settlement.reason }
   }
@@ -51,7 +46,7 @@ export async function stopIncumbentBehindTerminalBarrier(
   return {
     state: 'unproven',
     reason:
-      `occd ${context.version} stopped, but its terminal daemon reported ` +
+      `occd ${request.version} stopped, but its terminal daemon reported ` +
       `${settlement.retirement} work at the stop, so the older snapshot was not restored.`
   }
 }

@@ -1,4 +1,4 @@
-import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import { buildPosixFormHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
@@ -46,18 +46,19 @@ export function getGrokManagedScript(target: 'local' | 'posix' = 'local'): strin
     `if [ -n "\${GROK_HOME:-}" ] && [ "\${#GROK_HOME}" -le ${GROK_HOME_ENVELOPE_MAX_LENGTH} ]; then`,
     '  grok_home=$GROK_HOME',
     'fi',
-    `printf '%s' "$payload" | ${posixCurlCommand()} -sS -X POST "http://127.0.0.1:\${OCC_AGENT_HOOK_PORT}/hook/grok" \\`,
-    '  --connect-timeout 0.5 --max-time 1.5 \\',
-    '  -H "Content-Type: application/x-www-form-urlencoded" \\',
-    '  -H "X-OCC-Agent-Hook-Token: ${OCC_AGENT_HOOK_TOKEN}" \\',
-    '  --data-urlencode "paneKey=${OCC_PANE_KEY}" \\',
-    '  --data-urlencode "tabId=${OCC_TAB_ID}" \\',
-    '  --data-urlencode "launchToken=${OCC_AGENT_LAUNCH_TOKEN}" \\',
-    '  --data-urlencode "worktreeId=${OCC_WORKTREE_ID}" \\',
-    '  --data-urlencode "env=${OCC_AGENT_HOOK_ENV}" \\',
-    '  --data-urlencode "version=${OCC_AGENT_HOOK_VERSION}" \\',
-    '  --data-urlencode "grokHome=${grok_home}" \\',
-    '  --data-urlencode "payload@-" >/dev/null 2>&1 || spool_hook_event',
+    ...buildPosixFormHookPostCommand({
+      pathname: '/hook/grok',
+      includeLaunchToken: true,
+      dataUrlencodeFields: [
+        'paneKey=${OCC_PANE_KEY}',
+        'tabId=${OCC_TAB_ID}',
+        'worktreeId=${OCC_WORKTREE_ID}',
+        'env=${OCC_AGENT_HOOK_ENV}',
+        'version=${OCC_AGENT_HOOK_VERSION}',
+        'grokHome=${grok_home}'
+      ],
+      suffix: ' >/dev/null 2>&1 || spool_hook_event'
+    }),
     'exit 0',
     ''
   ].join('\n')

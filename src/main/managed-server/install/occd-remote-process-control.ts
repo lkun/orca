@@ -57,8 +57,9 @@ export function stopOCCdCommand(
     ...(options.justLaunched
       ? []
       : [
-          `runtime_answer=$(${selectOCCdSlotRuntimeCommand(host, remoteInstallDir, options.nodePath)}; ` +
-            `"$occd_runtime" -e ${quotePosixShell(readRuntimePid)} ${readiness} 2>/dev/null) || { echo UNKNOWN; exit 0; };`,
+          `runtime_answer=$(cd ${quotePosixShell(remoteInstallDir)} >/dev/null 2>&1 || exit 1; unset BUN_OPTIONS; ` +
+            `${selectOCCdSlotRuntimeCommand(host, remoteInstallDir, options.nodePath)}; ` +
+            `BUN_BE_BUN=1 "$occd_runtime" -e ${quotePosixShell(readRuntimePid)} ${readiness} 2>/dev/null) || { echo UNKNOWN; exit 0; };`,
           '[ "$pid" = "${runtime_answer%%:*}" ] || { echo UNKNOWN; exit 0; };',
           'stop_mode=${runtime_answer#*:};'
         ]),

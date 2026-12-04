@@ -36,6 +36,7 @@ export function createStructuredAgentSessionRestartCandidateReader(deps: {
   agents: Pick<StructuredAgentRegistry, 'definition'>
   movedOn: (marker: AgentSessionResumeMarker) => Promise<boolean>
   savedByNewerOCC: (sessionId: string) => boolean
+  isSessionClosed?: (sessionId: string) => boolean
 }): StructuredAgentSessionRestartCandidateReader {
   return async (markers, leaseState) =>
     structuredAgentSessionResumableSet({
@@ -45,6 +46,7 @@ export function createStructuredAgentSessionRestartCandidateReader(deps: {
       supportsRecord: (record) => hostCanStartRecord(deps, record),
       movedOn: deps.movedOn,
       savedByNewerOCC: deps.savedByNewerOCC,
+      isSessionClosed: deps.isSessionClosed,
       latestPrompt: (sessionId) => {
         const session = deps.sessions.get(sessionId)
         return session

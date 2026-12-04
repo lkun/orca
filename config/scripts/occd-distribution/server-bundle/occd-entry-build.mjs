@@ -4,6 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
+import { verifyProductionTestSeamsInTarget } from '../../desktop-build/output-contracts/verify-production-test-seams.mjs'
 
 const root = join(import.meta.dirname, '../../..', '..')
 const require = createRequire(import.meta.url)
@@ -11,7 +12,7 @@ const require = createRequire(import.meta.url)
 const {
   OCCD_SERVER_ENTRY_FILENAME
 } = require('../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts')
-const { turnedOnDarkBuildDefines } = require('../../../dark-build-switches.cjs')
+const { darkBuildDefines } = require('../../../dark-build-switches.cjs')
 
 export const OCCD_ENTRY_POINT = 'src/main/occd/main.ts'
 export const OCCD_LAUNCHER_ENTRY_POINT = 'src/main/occd/launcher.ts'
@@ -62,14 +63,19 @@ export function occdChildOutputFilename(entryPoint) {
 export const OCCD_EXTERNAL_MODULES = ['electron', 'node-pty', '@parcel/watcher', 'fsevents']
 
 // Bundled ESM resolves from the deployed bundle, like CommonJS __filename.
+// Shipped occd builds always fold e2e-only paths away; E2E builds pass OCC_E2E_BUILD=1 without a release identity.
+const OCCD_BUILD_MODE =
+  process.env.OCC_E2E_BUILD === '1' && !process.env.OCC_BUILD_IDENTITY ? 'e2e' : 'production'
+
 export const OCCD_COMMONJS_MODULE_OPTIONS = {
   banner: {
     js: 'var __occdModuleUrl = require("node:url").pathToFileURL(__filename).href;'
   },
   define: {
     'import.meta.url': '__occdModuleUrl',
-    // Why only when on: an undeclared switch already reads as off, so other builds keep their bytes.
-    ...turnedOnDarkBuildDefines()
+    'import.meta.env.MODE': JSON.stringify(OCCD_BUILD_MODE),
+    // Define every dark switch explicitly so shipped occd builds fold OCC_LAYOUT_OWNER_IS_MAIN to false.
+    ...darkBuildDefines()
   },
   logOverride: { 'empty-import-meta': 'error' }
 }
@@ -113,11 +119,43 @@ const claudeSdkAsciiDeviceNames = {
   }
 }
 
+const LAYOUT_OWNER_SWITCH_IMPORT_RE =
+  /^import\s*\{\s*OCC_LAYOUT_OWNER_IS_MAIN\s*\}\s*from\s*['"][^'"]*\/layout-owner-switch(?:\.ts)?['"];?\r?$/gm
+
+// esbuild does not cross-module inline imported constants; replace switch-off imports with a compile-time define so dead branches tree-shake.
+const foldOffLayoutOwnerSwitch = {
+  name: 'fold-off-layout-owner-switch',
+  setup(pluginBuild) {
+    if (darkBuildDefines().OCC_LAYOUT_OWNER !== '"window"') {
+      return
+    }
+    pluginBuild.initialOptions.define = {
+      ...pluginBuild.initialOptions.define,
+      OCC_LAYOUT_OWNER_IS_MAIN: 'false'
+    }
+    pluginBuild.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, async ({ path }) => {
+      if (path.endsWith('layout-owner-switch.ts')) {
+        return null
+      }
+      const source = await readFile(path, 'utf8')
+      if (!source.includes('OCC_LAYOUT_OWNER_IS_MAIN')) {
+        return null
+      }
+      const contents = source.replace(LAYOUT_OWNER_SWITCH_IMPORT_RE, '')
+      if (contents === source) {
+        return null
+      }
+      return { contents, loader: 'ts', resolveDir: dirname(path) }
+    })
+  }
+}
+
 // Every occd bundle (server, children, CLI) must share these, or one ships a UMD build that cannot load (#33592).
 export const OCCD_BUNDLE_PLUGINS = [
   jsoncParserEsm,
   externalNativeAddons,
-  claudeSdkAsciiDeviceNames
+  claudeSdkAsciiDeviceNames,
+  foldOffLayoutOwnerSwitch
 ]
 
 // One non-ASCII character makes V8 store the ~11MB bundle as ~21MB two-byte text; esbuild escapes strings but leaves regex/tagged-template literals.
@@ -185,6 +223,9 @@ export async function buildOCCdEntry(outfile) {
         `(line ${nonAscii.line}${module ? `, from ${module}` : ''}): ...${nonAscii.excerpt}... ` +
         'Write it as a \\uXXXX escape in the source regex or String.raw template.'
     )
+  }
+  if (OCCD_BUILD_MODE === 'production') {
+    verifyProductionTestSeamsInTarget(outfile, 'occd server bundle')
   }
   return result
 }

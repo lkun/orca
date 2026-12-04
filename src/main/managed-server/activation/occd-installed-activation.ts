@@ -3,7 +3,7 @@ import { occdRemoteBaseDir } from '../install/occd-remote-windows-node'
 import { randomUUID } from 'node:crypto'
 import type { OCCdDeployOptions, OCCdDeployResult } from '../install/occd-remote-deploy'
 import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote-exec-command'
-import { withActivatedVersion, type OCCdStateSnapshot } from './occd-activation-record'
+import { withActivatedVersion } from './occd-activation-record'
 import {
   readOCCdActivationRecord,
   writeOCCdActivationRecord
@@ -19,17 +19,12 @@ import {
 } from './occd-activation-census'
 import { runFencedStop } from './occd-fenced-stop'
 import { OCCD_LOG_FILENAME } from '../install/occd-remote-host-support'
-import { occdSnapshotFailureReason } from '../host-state/occd-state-snapshot-space'
 import {
   OCCD_SNAPSHOT_SPACE_INSUFFICIENT_CODE,
-  occdSnapshotRoomRefusal,
-  occdSnapshotsRoot
+  occdSnapshotRoomRefusal
 } from '../host-state/occd-snapshot-room'
-import {
-  captureOCCdStateSnapshotCommand,
-  occdSnapshotDirName,
-  parseOCCdSnapshotCapture
-} from '../host-state/occd-state-snapshot'
+import { occdSnapshotDirName } from '../host-state/occd-state-snapshot'
+import { captureOCCdActivationSnapshot } from './occd-activation-snapshot-capture'
 import { joinRemotePath } from '../../ssh/remote-host/ssh-remote-platform'
 import { computeLocalOCCdBuildHash } from '../install/occd-local-build-hash'
 import { preflightOCCdCandidate } from './occd-candidate-preflight'
@@ -43,7 +38,6 @@ import {
 } from './occd-activation-transaction-transitions'
 import { writeOCCdActivationTransaction } from './occd-activation-transaction-store'
 import { execOCCdRemoteOr, withoutAbortSignal } from '../install/occd-remote-runtime-control'
-import { execOCCdStateMutationOr } from '../host-state/occd-state-mutation-exec'
 import {
   initialOCCdActivationAdmissionCommand,
   parseInitialOCCdActivationAdmission
@@ -53,7 +47,6 @@ import {
   resolveOCCdSlotIdentity,
   type OCCdSlotIdentity
 } from './occd-recovery-slot'
-import { occdSnapshotPath } from './occd-incumbent-recovery'
 import {
   restartAfterSnapshotFailure,
   restoreAfterRejectedCandidate,
@@ -221,25 +214,9 @@ export async function activateInstalledOCCd(
   transaction = withOCCdActivationIncumbentStopped(transaction, now())
   await writeOCCdActivationTransaction(options, transaction)
 
-  // Wait for confirmed exit before snapshotting; a live SQLite WAL is not a backup boundary.
-  const snapshotDir = occdSnapshotPath(options, transaction.snapshot.dirName)
-  const captureOutput = await execOCCdStateMutationOr(
-    options,
-    captureOCCdStateSnapshotCommand(
-      options.host,
-      options.userDataDir,
-      snapshotDir,
-      occdRemoteBaseDir(options.host, options.remoteHome),
-      {
-        snapshotsRoot: occdSnapshotsRoot(options),
-        keep: [transaction.snapshot.dirName, ...(record.snapshot ? [record.snapshot.dirName] : [])]
-      }
-    ),
-    'FAILED'
-  )
-  const capture = parseOCCdSnapshotCapture(captureOutput)
-  if (capture === 'failed') {
-    const reason = occdSnapshotFailureReason(captureOutput)
+  const captured = await captureOCCdActivationSnapshot(options, transaction, record)
+  if (captured.state === 'failed') {
+    const { reason } = captured
     const restarted = incumbent
       ? ` The incumbent was stopped before snapshotting; ${await restartAfterSnapshotFailure(options, incumbent, lock)}`
       : ''
@@ -251,16 +228,8 @@ export async function activateInstalledOCCd(
         `then reconnect.${restarted}`
     )
   }
-  const snapshot: OCCdStateSnapshot | null =
-    capture === 'captured'
-      ? {
-          dirName: transaction.snapshot.dirName,
-          takenBeforeVersion: fullVersion,
-          readableByVersion: record.active,
-          takenAt: startedAt.toISOString()
-        }
-      : null
-  transaction = withOCCdActivationSnapshot(transaction, capture, now())
+  const { snapshot } = captured
+  transaction = withOCCdActivationSnapshot(transaction, captured.state, now())
   await writeOCCdActivationTransaction(options, transaction)
 
   const { verdict, launchError } = await launchAndJudgeOCCdSlot(options, {

@@ -97,8 +97,10 @@ function loadRegistryAndSchemas(modules) {
       logLevel: 'error',
       packages: 'external',
       // Why: the catalog types every method a build can register, every dark switch's included.
-      define: { OCC_LAYOUT_OWNER: '"main"', OCC_SIDEBAR_INPUTS: '"main"' }
+      define: { OCC_SIDEBAR_INPUTS: '"main"', OCC_LAYOUT_OWNER: '"main"' }
     })
+    // A layout-owner build's startup setting: the switch module reads it when the bundle loads.
+    process.env.OCC_LAYOUT_OWNER_RESOLVED = 'main'
     const loaded = createRequire(import.meta.url)(outfile)
     return { methods: loaded.ALL_RPC_METHODS, schemaModules: loaded.SCHEMA_MODULES }
   } finally {

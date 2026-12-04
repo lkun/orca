@@ -5,6 +5,13 @@ export {
   withOCCdActivationLock
 } from './activation/occd-activation-lock'
 export { withActivatedVersion } from './activation/occd-activation-record'
+export { captureOCCdActivationSnapshot } from './activation/occd-activation-snapshot-capture'
+export {
+  readOCCdCandidateProcess,
+  occdCandidateWasLastOwner,
+  stopRecordedOCCdCandidate
+} from './activation/occd-foreground-candidate-process'
+export { putTransactionIncumbentBack } from './activation/occd-transaction-incumbent'
 export {
   readOCCdActivationRecord,
   readOCCdActivationRecordStrict,
@@ -14,6 +21,7 @@ export { recoverInterruptedOCCdActivation } from './activation/occd-activation-r
 export { writeOCCdActivationTransaction } from './activation/occd-activation-transaction-store'
 export {
   createOCCdActivationTransaction,
+  withOCCdActivationCandidateProcess,
   withOCCdActivationCandidateReady,
   withOCCdActivationIncumbentStopped,
   withOCCdActivationSnapshot
@@ -38,6 +46,7 @@ export { createLocalOCCdHostTransport } from './install/occd-local-host-transpor
 export { readRemoteOCCdBuildHash } from './install/occd-remote-build-hash'
 export { gcOldOCCdVersions } from './install/occd-remote-gc'
 export { occdRemoteBaseDir } from './install/occd-remote-windows-node'
+export { acquireProfileStateMaintenance } from '../persistence/profile-state/access/profile-state-access'
 export { OCCD_INSTALL_MODEL, remoteInstallVersionDirRegex } from './install/remote-install-model'
 export { gcRemoteNodeRuntimeStore } from './install/remote-node-runtime-store-gc'
 export {

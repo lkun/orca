@@ -25,6 +25,7 @@ import type {
 import type { RpcContext } from '../../../core'
 import { workerApprovalAccess, type WorkerApprovalAccess } from '../access/worker-approval-access'
 import { formatOCCSessionAddress } from '../../../../../../shared/agent-session/identity/occ-session-address'
+import { replaceWrappedDispatchCapabilities } from '../../../../orchestration/terminal-authority/views/worker-terminal-redaction'
 
 export type WorkerApprovalAnswerReceipt = {
   approvalId: string
@@ -231,7 +232,7 @@ function mailApprovalReason(
           ? formatOCCSessionAddress(orchestrationCaller.occSessionId)
           : `run:${dispatch.run_id}`),
       to: `dispatch:${dispatch.id}`,
-      subject: `${params.decision === 'allow' ? 'Allowed' : 'Denied'}: ${title}`,
+      subject: `${params.decision === 'allow' ? 'Allowed' : 'Denied'}: ${replaceWrappedDispatchCapabilities(title).value}`,
       body: access.reason,
       runId: dispatch.run_id
     })

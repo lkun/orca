@@ -36,6 +36,9 @@ describe.skipIf(process.platform !== 'win32')('Codex hook delivery through Power
       mkdirSync(home)
       const scriptPath = join(home, 'codex-hook.cmd')
       writeFileSync(scriptPath, getManagedScript())
+      const endpointDirectory = join(home, 'endpoint %OCC_HOOK_TEST_PATH% !')
+      mkdirSync(endpointDirectory)
+      const endpointPath = join(endpointDirectory, 'endpoint.cmd')
       const posts: URLSearchParams[] = []
       const tokens: unknown[] = []
       const server = createServer((req, res) => {
@@ -52,13 +55,19 @@ describe.skipIf(process.platform !== 'win32')('Codex hook delivery through Power
       if (!address || typeof address === 'string') {
         throw new Error('Missing listener port')
       }
+      writeFileSync(
+        endpointPath,
+        `@echo off\r\nset OCC_AGENT_HOOK_PORT=${address.port}\r\nset OCC_AGENT_HOOK_TOKEN=unicode-test-token\r\n`
+      )
       const env = {
         ...Object.fromEntries(
           Object.entries(process.env).filter(([key]) => !key.startsWith('OCC_'))
         ),
         OCC_BACKGROUND_LAUNCH: '1',
-        OCC_AGENT_HOOK_PORT: String(address.port),
-        OCC_AGENT_HOOK_TOKEN: 'unicode-test-token',
+        OCC_AGENT_HOOK_PORT: '1',
+        OCC_AGENT_HOOK_TOKEN: 'stale-token',
+        OCC_AGENT_HOOK_ENDPOINT: endpointPath,
+        OCC_HOOK_TEST_PATH: 'another-directory',
         OCC_PANE_KEY: 'unicode-tab:unicode-leaf',
         OCC_WORKTREE_ID: 'C:\\folder workspace\\测试 & repo'
       }

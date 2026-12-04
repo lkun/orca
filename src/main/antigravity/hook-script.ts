@@ -1,6 +1,7 @@
-import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import { buildPosixFormHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import { buildHookProcessCapture } from '../agent-hooks/installation/scripts/hook-process-capture'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildPosixHookPayloadCapture,
   POSIX_HOOK_JSON_STDIN,
   buildPosixHookSpoolLines,
@@ -25,7 +26,7 @@ export function getManagedScript(
       ') else if /I not "%OCC_ANTIGRAVITY_EVENT%"=="PreToolUse" (',
       '  echo {}',
       ')',
-      'if defined OCC_AGENT_HOOK_ENDPOINT if exist "%OCC_AGENT_HOOK_ENDPOINT%" call "%OCC_AGENT_HOOK_ENDPOINT%" 2>nul',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
       // The native reader skips an Electron start, whose cost under load hit agy's 10 s kill (#41298).
       // Drop its stdout: an older copy prints {}, which agy reads as deny. Only the handled code
@@ -37,8 +38,13 @@ export function getManagedScript(
       '  if not errorlevel 0 exit /b 0',
       ')',
       'set "ELECTRON_RUN_AS_NODE=1"',
+      'set "BUN_BE_BUN=1"',
+      'set "BUN_OPTIONS="',
       `if not defined OCC_AGENT_HOOK_NODE set "OCC_AGENT_HOOK_NODE=${windowsRuntimePath.replaceAll('%', '%%')}"`,
+      // Run from OCC's own hooks directory so BUN_BE_BUN cannot autoload untrusted repo bunfig.toml/.env; fail closed if pushd fails.
+      'pushd "%~dp0" >nul 2>nul || exit /b 0',
       '"%OCC_AGENT_HOOK_NODE%" "%~dp0antigravity-hook-post.cjs" >nul 2>nul',
+      'popd >nul 2>nul',
       'exit /b 0',
       ''
     ].join('\r\n')
@@ -67,21 +73,22 @@ export function getManagedScript(
     '  spool_hook_event',
     '  exit 0',
     'fi',
-    // Keep large payloads off command lines to avoid EDR false positives.
-    `printf '%s' "$payload" | ${posixCurlCommand()} -sS -X POST "http://127.0.0.1:\${OCC_AGENT_HOOK_PORT}/hook/antigravity" \\`,
-    '  --connect-timeout 0.5 --max-time 1.5 \\',
-    '  -H "Content-Type: application/x-www-form-urlencoded" \\',
-    '  -H "X-OCC-Agent-Hook-Token: ${OCC_AGENT_HOOK_TOKEN}" \\',
-    '  --data-urlencode "paneKey=${OCC_PANE_KEY}" \\',
-    '  --data-urlencode "tabId=${OCC_TAB_ID}" \\',
-    '  --data-urlencode "launchToken=${OCC_AGENT_LAUNCH_TOKEN}" \\',
-    '  --data-urlencode "worktreeId=${OCC_WORKTREE_ID}" \\',
-    '  --data-urlencode "env=${OCC_AGENT_HOOK_ENV}" \\',
-    '  --data-urlencode "version=${OCC_AGENT_HOOK_VERSION}" \\',
-    '  --data-urlencode "hook_event_name=${OCC_ANTIGRAVITY_EVENT}" \\',
-    '  --data-urlencode "agentProcess=${occ_agent_process}" \\',
-    '  --data-urlencode "tmuxPane=${occ_tmux_pane}" \\',
-    '  --data-urlencode "payload@-" >/dev/null 2>&1 || spool_hook_event',
+    // Keep large payloads and tokens off command lines.
+    ...buildPosixFormHookPostCommand({
+      pathname: '/hook/antigravity',
+      includeLaunchToken: true,
+      dataUrlencodeFields: [
+        'paneKey=${OCC_PANE_KEY}',
+        'tabId=${OCC_TAB_ID}',
+        'worktreeId=${OCC_WORKTREE_ID}',
+        'env=${OCC_AGENT_HOOK_ENV}',
+        'version=${OCC_AGENT_HOOK_VERSION}',
+        'hook_event_name=${OCC_ANTIGRAVITY_EVENT}',
+        'agentProcess=${occ_agent_process}',
+        'tmuxPane=${occ_tmux_pane}'
+      ],
+      suffix: ' >/dev/null 2>&1 || spool_hook_event'
+    }),
     'exit 0',
     ''
   ].join('\n')
@@ -94,10 +101,9 @@ export function getWindowsWrapperScript(eventName: string): string {
     'setlocal DisableDelayedExpansion',
     `set "OCC_ANTIGRAVITY_EVENT=${eventName}"`,
     'set "OCC_ANTIGRAVITY_CORE=%~dp0antigravity-hook.cmd"',
-    'if exist "%OCC_ANTIGRAVITY_CORE%" (',
-    '  call "%OCC_ANTIGRAVITY_CORE%"',
-    '  exit /b 0',
-    ')',
+    'if not exist "%OCC_ANTIGRAVITY_CORE%" goto :missing_core',
+    '"%OCC_ANTIGRAVITY_CORE%"',
+    ':missing_core',
     'if /I "%OCC_ANTIGRAVITY_EVENT%"=="Stop" (',
     '  echo {"decision":""}',
     ') else if /I not "%OCC_ANTIGRAVITY_EVENT%"=="PreToolUse" (',

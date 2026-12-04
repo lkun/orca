@@ -33,12 +33,14 @@ export function remoteOCCdBuildHashCommand(
       joinRemotePath(host, remoteInstallDir, OCCD_LAUNCHER_FILENAME)
     ])
   }
+  const standalonePath = quotePosixShell(joinRemotePath(host, remoteInstallDir, 'occd'))
   const path = quotePosixShell(joinRemotePath(host, remoteInstallDir, OCCD_LAUNCHER_FILENAME))
   // GNU/BusyBox provide sha256sum, macOS shasum; both print the digest first.
   return [
-    `[ -f ${path} ] && [ -r ${path} ] || exit 1;`,
-    `occ_hash=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum ${path} | awk '{print $1}';`,
-    `elif command -v shasum >/dev/null 2>&1; then shasum -a 256 ${path} | awk '{print $1}'; fi);`,
+    `if [ -f ${standalonePath} ] && [ -r ${standalonePath} ]; then occ_target=${standalonePath};`,
+    `elif [ -f ${path} ] && [ -r ${path} ]; then occ_target=${path}; else exit 1; fi;`,
+    `occ_hash=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$occ_target" | awk '{print $1}';`,
+    `elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$occ_target" | awk '{print $1}'; fi);`,
     `case "$occ_hash" in [0-9a-fA-F][0-9a-fA-F]*) printf '%s %.16s\\n' ${quotePosixShell(BUILD_HASH_MARKER)} "$occ_hash";; esac`
   ].join(' ')
 }

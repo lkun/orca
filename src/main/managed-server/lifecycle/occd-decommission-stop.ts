@@ -2,7 +2,8 @@
 import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote-exec-command'
 import {
   cancelRemoteOCCdManagedStop,
-  completeRemoteOCCdManagedStop
+  completeRemoteOCCdManagedStop,
+  OCCdManagedStopDispatchExpiredError
 } from './occd-managed-remote-stop'
 import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
 import type {
@@ -20,12 +21,13 @@ type OCCdDecommissionStopSettlement =
 
 export async function settleOCCdDecommissionStop(
   options: OCCdSlotOptions,
-  request: OCCdManagedStopRequest
+  request: OCCdManagedStopRequest,
+  stillFenced?: () => boolean
 ): Promise<OCCdDecommissionStopSettlement> {
   let verdict: 'live' | 'unverifiable'
   let reason: string
   try {
-    const completion = await completeRemoteOCCdManagedStop(options, request)
+    const completion = await completeRemoteOCCdManagedStop(options, request, stillFenced)
     if (completion.verdict === 'exited') {
       // A completion without a recorded outcome proves exit but not retirement.
       return { state: 'exited', retirement: completion.retirement ?? 'unverifiable' }
@@ -33,6 +35,9 @@ export async function settleOCCdDecommissionStop(
     verdict = completion.verdict
     reason = `occd ${request.version} did not exit (${completion.verdict}).`
   } catch (error) {
+    if (error instanceof OCCdManagedStopDispatchExpiredError) {
+      return { state: 'withdrawn', verdict: 'unverifiable', reason: error.message }
+    }
     if (isUnconfirmedSshCommandTermination(error)) {
       throw error
     }
@@ -63,4 +68,15 @@ export async function settleOCCdDecommissionStop(
       reason: `${reason} Withdrawing the request gave no verifiable answer: ${errorMessage(error)}`
     }
   }
+}
+
+/** Completion can publish. Recovery first arbitrates with the listener over an unclaimed intent. */
+export async function recoverFencedOCCdStop(
+  options: OCCdSlotOptions,
+  request: OCCdManagedStopRequest
+): Promise<OCCdDecommissionStopSettlement> {
+  const cancellation = await cancelRemoteOCCdManagedStop(options, request)
+  return cancellation.outcome === 'canceled'
+    ? { state: 'withdrawn', verdict: 'live', reason: 'The unclaimed stop was withdrawn.' }
+    : settleOCCdDecommissionStop(options, request)
 }

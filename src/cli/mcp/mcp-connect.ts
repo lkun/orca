@@ -89,7 +89,8 @@ const connect: CommandHandler = async ({ flags, client, cwd }) => {
       },
       readOCCCliVersion() ?? '0.0.0',
       runMcpCommandBridge,
-      cwd
+      cwd,
+      { normalizeArrayItems: agent === 'antigravity' }
     )
   } catch (error) {
     // OCC isn't running (or can't be reached): the agent shows this server as failed to start.

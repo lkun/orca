@@ -18,7 +18,8 @@ import {
   recordOCCdPreviousUnexpectedExit
 } from './occd-unexpected-exit'
 import { OCCD_BUNDLED_LAUNCHER_ENV } from '../runtime-launch/occd-bundled-runtime'
-import { occdSupervisorOwnsLifetime } from './occd-supervisor-channel'
+import { occdCandidateUncommitted, occdSupervisorOwnsLifetime } from './occd-supervisor-channel'
+import { admitOCCdToProfile } from './occd-candidate-profile-admission'
 import { resolveOCCdExitCode } from '../serve-startup/occd-exit-code'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../../shared/app-lifecycle/launch/single-instance-exit-code'
 import { recordAgentSessionRuntimeEnd } from '../../runtime/agent-session/records/agent-session-runtime-end-record'
@@ -30,10 +31,7 @@ import {
 } from './managed-stop/occd-stop-deadlines'
 import { runBoundedOCCdStopPrepare } from './managed-stop/occd-bounded-stop-prepare'
 import { holdOCCdTerminalAdmissionUntilExit } from './managed-stop/occd-stop-terminal-admission'
-import {
-  acquireProfileStateRuntimeAdmission,
-  type ProfileStateRuntimeAdmission
-} from '../../persistence/profile-state/access/profile-state-access'
+import { acquireProfileStateRuntimeAdmission } from '../../persistence/profile-state/access/profile-state-access'
 
 const bundledLauncherChannel = process.env[OCCD_BUNDLED_LAUNCHER_ENV] === '1'
 delete process.env[OCCD_BUNDLED_LAUNCHER_ENV]
@@ -277,11 +275,11 @@ export async function startOCCdWithHost<T extends object>(
   }
   const { pid, startedAtMs, nonce } = instanceLock.record
   const instance = { pid, startedAtMs, nonce, lockPath: instanceLock.path }
-  let admission: ProfileStateRuntimeAdmission | undefined
+  let admission: ReturnType<typeof acquireProfileStateRuntimeAdmission> | undefined
   let browserProvider: ReturnType<typeof startOCCdBrowserProvider> | undefined
   return startOCCdWithLifecycle(
     async (registerCleanup) => {
-      admission = acquireProfileStateRuntimeAdmission(userDataPath)
+      admission = await admitOCCdToProfile(() => acquireProfileStateRuntimeAdmission(userDataPath))
       // Browser authorization UI must not block RPC readiness.
       browserProvider = startOCCdBrowserProvider({ userDataPath })
       // Only managed hosts have opted-in desktop bridges; user-started hosts route to paired page hosts.
@@ -291,7 +289,8 @@ export async function startOCCdWithHost<T extends object>(
     async (runtimeCleanupSucceeded) => {
       // Failed cleanup retains both ownership fences until process exit.
       const host = new BackendServiceLifetime(() => {
-        if (runtimeCleanupSucceeded && !occdRunFailed()) {
+        // An uncommitted candidate leaves its lock behind: still naming it, the lock proves no later owner.
+        if (runtimeCleanupSucceeded && !occdRunFailed() && !occdCandidateUncommitted()) {
           instanceLock.release()
         }
       })

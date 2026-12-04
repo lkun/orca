@@ -32,7 +32,12 @@ import {
   withOCCdRollbackRescue
 } from '../activation/occd-activation-transaction-transitions'
 import { writeOCCdActivationTransaction } from '../activation/occd-activation-transaction-store'
-import { ROLLBACK_STALE_COUNT, rollbackRecountRefusal } from './occd-rollback-admission'
+import {
+  ROLLBACK_STALE_COUNT,
+  rollbackLiveChatRefusal,
+  rollbackRecountRefusal
+} from './occd-rollback-admission'
+import { createOCCdManagedStopRequest } from './occd-managed-remote-stop'
 import { runFencedStop } from '../activation/occd-fenced-stop'
 import { execOCCdRemoteOr, withoutAbortSignal } from '../install/occd-remote-runtime-control'
 import { execOCCdStateMutationOr } from '../host-state/occd-state-mutation-exec'
@@ -76,6 +81,10 @@ export async function rollbackOCCdLocked(
   options: OCCdRollbackOptions,
   lock: OCCdActivationLockControl
 ): Promise<OCCdRollbackResult> {
+  const liveChats = rollbackLiveChatRefusal(options.census)
+  if (liveChats) {
+    return liveChats
+  }
   const now = options.now ?? ((): Date => new Date())
   const snapshot = options.record.snapshot
   const presence = snapshot
@@ -136,21 +145,36 @@ export async function rollbackOCCdLocked(
     now: startedAt
   })
   const fenced = await runFencedStop({
+    admissionFenceId: barrierTarget.fencedManagedStop ? transaction.transactionId : undefined,
     recountCensus: options.recountCensus,
     releaseIncumbentAdmission: options.releaseIncumbentAdmission,
     now: () => now().getTime(),
-    refuse: rollbackRecountRefusal,
-    prepare: () => writeOCCdActivationTransaction(options, transaction),
+    refuse: (census) => rollbackRecountRefusal(census, barrierTarget.fencedManagedStop),
+    prepare: (deadline) => {
+      if (deadline !== undefined) {
+        lock.retainOnError()
+        transaction = {
+          ...transaction,
+          stopRequest: createOCCdManagedStopRequest(
+            barrierTarget.context,
+            transaction.transactionId,
+            deadline
+          )
+        }
+      }
+      return writeOCCdActivationTransaction(options, transaction)
+    },
     stale: () => ROLLBACK_STALE_COUNT,
-    stop: async () => {
+    stop: (stillFenced) => {
       lock.retainOnError()
       // Cancellation after mutation could strand a stopped host; finish or recover instead.
       options = withoutAbortSignal(options)
       // Pre-lock census can go stale; the fenced stop supplies the terminal-safety proof.
       return stopIncumbentBehindTerminalBarrier(
         options,
-        transaction.transactionId,
-        barrierTarget.context
+        transaction.stopRequest ??
+          createOCCdManagedStopRequest(barrierTarget.context, transaction.transactionId),
+        stillFenced
       )
     },
     // Withdrawn stops leave the incumbent serving and needing admission reopened.

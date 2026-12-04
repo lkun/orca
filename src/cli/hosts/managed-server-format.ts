@@ -1,4 +1,5 @@
 import type { OCCdManagedRuntimeStatus } from '../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import { countOCCdTerminals } from '../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 
 function count(value: number | null): string {
   return value === null ? 'unverifiable' : String(value)
@@ -8,7 +9,7 @@ export function formatManagedServerStatus(status: OCCdManagedRuntimeStatus): str
   const lines = [
     `Active version: ${status.activeVersion ?? 'none'}${status.activeAppVersion ? ` (OCC ${status.activeAppVersion})` : ''}`,
     `Previous version: ${status.previousVersion ?? 'none'}${status.rollbackAvailable ? ' (rollback available)' : ''}`,
-    `Live terminals: ${count(status.terminals.liveSessions)}`
+    `Live terminals: ${count(countOCCdTerminals(status.terminals))}`
   ]
   if (status.recovery) {
     lines.push(

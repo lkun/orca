@@ -26,6 +26,9 @@ import { wakeAlreadyActiveOCCd } from './occd-already-active-wake'
 import { readOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import { resolveOCCdRemoteContext, type OCCdRemoteContext } from '../install/occd-remote-context'
 import { deployOCCd } from '../install/occd-remote-deploy'
+import { isAgentHookConsentProfile } from '../../../shared/agent-hook-listener/configuration/agent-hook-consent'
+import { pendingAgentHookBirthProof } from '../../agent-hooks/installation/agent-hook-birth-proof-pending'
+import { isHostFreeOfOCC } from '../host-state/occ-host-trace-probe'
 import { holdWslForSshUpgrade } from '../../wsl/execution/wsl-ssh-upgrade-hold'
 import {
   adoptRunningOCCdVersion,
@@ -98,7 +101,25 @@ export async function createManagedOCCdEnvironment(
     let environmentRegistered = false
     try {
       const connection = await connectionManager.connect(claimed)
-      let context = await resolveOCCdRemoteContext(claimed, connection, args.signal)
+      // Before this deploy's first write: afterwards its own files would pass for an earlier OCC's.
+      // A profile created by this launch may still be getting its record; saved profiles never wait.
+      const pendingRecord = pendingAgentHookBirthProof()
+      if (pendingRecord) {
+        await pendingRecord
+      }
+      // Only a desktop profile that is itself asked first checks; every other deploy sends nothing extra.
+      const freshHost =
+        !registered &&
+        !args.migration &&
+        isAgentHookConsentProfile(targetStore.getOCCdMigrationSource().getSettings())
+          ? await isHostFreeOfOCC(connection, args.signal)
+          : null
+      let context = await resolveOCCdRemoteContext(
+        claimed,
+        connection,
+        args.signal,
+        freshHost ? freshHost.host : undefined
+      )
       const slot = managedOCCdSlot(context, OCCD_MANAGED_REMOTE_PORT, args.signal)
       const recovery = await recoverInterruptedOCCdActivation(slot)
       if (recovery.outcome === 'pending' || recovery.outcome === 'refused') {
@@ -135,7 +156,16 @@ export async function createManagedOCCdEnvironment(
       }
       const serving: DeployedOCCd | OCCdManagedDeferral =
         adopted ??
-        (await deployOwnOCCd(context, { ...slot, conn: connection }, localOCCdDir, args))
+        (await deployOwnOCCd(
+          context,
+          {
+            ...slot,
+            conn: connection,
+            ...(freshHost?.clean ? { agentHookFreshHost: true as const } : {})
+          },
+          localOCCdDir,
+          args
+        ))
       if ('outcome' in serving) {
         return serving
       }

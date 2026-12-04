@@ -29,12 +29,7 @@ export const ZSH_ZDOTDIR_HANDBACK_BLOCK = `__occ_usable_zdotdir() {
   [[ -n "\${1:-}" ]] || return 1
   [[ "$1" != */shell-ready/zsh ]] || return 1
   [[ ! -f "$1/${ZSH_WRAPPER_DIR_MARKER_FILE}" ]] || return 1
-  # Reject empty config roots so stale wrapper state cannot hide the user's real .zshenv.
-  local _occ_startup_file
-  for _occ_startup_file in .zshenv .zshrc .zprofile .zlogin; do
-    [[ -r "$1/$_occ_startup_file" ]] && return 0
-  done
-  return 1
+  [[ -d "$1" ]]
 }
 if __occ_usable_zdotdir "\${OCC_ORIG_ZDOTDIR:-}"; then
   builtin export ZDOTDIR="$OCC_ORIG_ZDOTDIR"
@@ -62,11 +57,11 @@ export function getZshShellReadyMarkerRegistrationBlock(
   escapedMarker: string,
   supportsStartupCommand = false
 ): string {
-  const markerBlock = supportsStartupCommand
-    ? `  if [[ "\${__occ_emit_ready_marker-1}" == 1 ]]; then
+  // Emit the shell-ready marker once on the first prompt so subsequent redraws stay clean.
+  const markerBlock = `  if [[ "\${__occ_emit_ready_marker-1}" == 1 ]]; then
+    builtin typeset -g __occ_emit_ready_marker=0
     printf "${escapedMarker}"
   fi`
-    : `  printf "${escapedMarker}"`
   const startupCommandBlock = supportsStartupCommand
     ? `
   if (( \${+${POSIX_SHELL_STARTUP_COMMAND_ENV}} )); then
