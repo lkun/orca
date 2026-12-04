@@ -44,6 +44,7 @@ cp "$ROOT/OCC_REBRAND.md" "$WORKTREE/OCC_REBRAND.md"
 cp "$ROOT/SYNC.md" "$WORKTREE/SYNC.md"
 mkdir -p "$WORKTREE/scripts/occ-rebrand"
 cp "$ROOT/scripts/occ-rebrand/apply.mjs" "$WORKTREE/scripts/occ-rebrand/apply.mjs"
+cp "$ROOT/scripts/occ-rebrand/audit-wire.mjs" "$WORKTREE/scripts/occ-rebrand/audit-wire.mjs"
 cp "$ROOT/scripts/occ-sync.sh" "$WORKTREE/scripts/occ-sync.sh"
 
 printf '%s\nupstream-base %s\n' "$OCC_VERSION" "$UPSTREAM_SHA" > "$WORKTREE/VERSION"
