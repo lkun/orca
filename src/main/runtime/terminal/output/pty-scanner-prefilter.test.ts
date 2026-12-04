@@ -6,6 +6,11 @@ import {
   matchWaitBlockedKeyword
 } from '../wait/wait-blocked-check-state'
 
+// Its fixture registers terminals before any layout binds them, which only the window-owned path allows.
+vi.mock('../../../../shared/workspace-layout/layout-owner-switch', () => ({
+  OCC_LAYOUT_OWNER_IS_MAIN: false
+}))
+
 const grid = { cols: 80, rows: 24 }
 
 function createRuntime(deps?: ConstructorParameters<typeof OCCRuntimeService>[2]) {

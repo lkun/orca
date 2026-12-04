@@ -107,7 +107,7 @@ export type OCCdManagedStopResult =
 /** Refuse restart with live or unverifiable terminals: the daemon outlives occd and retains its inherited environment. */
 export type OCCdManagedRestartResult =
   | { outcome: 'restarted'; environmentId: string }
-  | { outcome: 'terminals-running'; liveSessions: number | null }
+  | { outcome: 'terminals-running'; liveSessions: number | null; liveRelays?: number | null }
   | { outcome: 'not-restarted'; reason: string }
 
 /** A dry run, or a confirmation pinned to the lock record that dry run showed. */

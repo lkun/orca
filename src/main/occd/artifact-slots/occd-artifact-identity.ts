@@ -11,7 +11,6 @@ import {
   occdMobileWebAssetFilenames
 } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
 import { occdStandaloneArtifactFilenames } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-artifacts'
-import { occdStandaloneExecutable } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-executable'
 import {
   COMPAT_SERVER_TARGETS,
   SERVER_TARGETS
@@ -36,8 +35,12 @@ export async function listOCCdArtifactFilenames(directory: string): Promise<stri
       () => true,
       () => false
     )
-  const standaloneBin = occdStandaloneExecutable(process.platform)
-  if (await pathExists(standaloneBin)) {
+  const standaloneBin = (await pathExists('occd.exe'))
+    ? 'occd.exe'
+    : (await pathExists('occd'))
+      ? 'occd'
+      : null
+  if (standaloneBin) {
     if (
       (await pathExists(OCCD_SERVER_TARGET_FILENAME)) &&
       (await pathExists(OCCD_MOBILE_WEB_MANIFEST))
@@ -66,7 +69,7 @@ export async function listOCCdArtifactFilenames(directory: string): Promise<stri
       }
       return filenames
     }
-    const exeSuffix = process.platform === 'win32' ? '.exe' : ''
+    const exeSuffix = standaloneBin.endsWith('.exe') ? '.exe' : ''
     const candidates = [
       standaloneBin,
       `bin/occ-terminal-host${exeSuffix}`,

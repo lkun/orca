@@ -1,5 +1,6 @@
 import type { OCCdActivationRecord } from './occd-activation-record'
 import { OCCD_ACTIVATION_TRANSACTION_SCHEMA_VERSION } from './occd-activation-transaction-schema'
+import type { OCCdCandidateProcess } from './occd-foreground-candidate-process'
 import type {
   OCCdActivateTransaction,
   OCCdRollbackTransaction
@@ -53,6 +54,14 @@ export function withOCCdActivationSnapshot(
   }
 }
 
+export function withOCCdActivationCandidateProcess(
+  transaction: OCCdActivateTransaction,
+  candidateProcess: OCCdCandidateProcess,
+  now: Date
+): OCCdActivateTransaction {
+  return { ...transaction, updatedAt: now.toISOString(), candidateProcess }
+}
+
 export function withOCCdActivationCandidateReady(
   transaction: OCCdActivateTransaction,
   recordAfter: OCCdActivationRecord,
@@ -92,7 +101,7 @@ export function createOCCdRollbackTransaction(options: {
 }
 
 export function withOCCdRollbackPhase(
-  transaction: OCCdRollbackTransaction,
+  { stopRequest: _stopRequest, ...transaction }: OCCdRollbackTransaction,
   phase: 'incumbent-stopped' | 'rollback-state-restored' | 'target-ready',
   now: Date
 ): OCCdRollbackTransaction {

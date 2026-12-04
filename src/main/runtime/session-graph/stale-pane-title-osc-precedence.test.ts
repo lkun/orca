@@ -6,6 +6,11 @@ import {
 } from '../terminal/layout/occ-runtime-layout-owner-start-fixture'
 import { getLeafWorktreeStatus } from '../workspaces/process-listing/runtime-worktree-status-projection'
 
+// Its fixture registers terminals before any layout binds them, which only the window-owned path allows.
+vi.mock('../../../shared/workspace-layout/layout-owner-switch', () => ({
+  OCC_LAYOUT_OWNER_IS_MAIN: false
+}))
+
 function installDesktopSurface(): void {
   setRuntimeDesktopSurface({
     showNotification: () => false,

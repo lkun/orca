@@ -31,7 +31,8 @@ export abstract class LegacyWorkerTerminalSurface extends OCCRuntimeWithRestored
   protected abstract adoptTerminalOrphansFromInventoryUnderMutation(
     request: RuntimeTerminalOrphanAdoptionRequest,
     workspace: TerminalWorkspaceLaunchScope,
-    inventory: PtyControllerInventory
+    inventory: PtyControllerInventory,
+    claimant?: 'client' | 'host'
   ): Promise<RuntimeTerminalOrphanAdoptionResult>
 
   protected rollbackLegacyWorkerTerminalSurface(

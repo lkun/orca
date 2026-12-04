@@ -6,14 +6,11 @@ import {
 } from '../../ssh/legacy-relay/endpoints/relay-install-artifacts'
 import {
   occdArtifactFilenames,
-  OCCD_CLI_ENTRY_FILENAME,
-  OCCD_CLI_PACKAGE_FILENAME,
   OCCD_INSTALL_COMPLETE_FILENAME,
   OCCD_RUNTIMES_DIRNAME,
-  OCCD_SERVER_TARGET_FILENAME,
   OCCD_VERSION_FILENAME
 } from '../../../shared/remote-runtime/occd-distribution/occd-artifacts'
-import { occdStandaloneTargetNativeArtifacts } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-artifacts'
+import { occdStandaloneArtifactFilenames } from '../../../shared/remote-runtime/occd-distribution/occd-standalone-artifacts'
 import {
   isWindowsRemoteHost,
   type RemoteHostPlatform
@@ -54,12 +51,7 @@ export const OCCD_INSTALL_MODEL: RemoteInstallModel = {
 
 export const OCCD_STANDALONE_INSTALL_MODEL: RemoteInstallModel = {
   ...OCCD_INSTALL_MODEL,
-  requiredArtifacts: (host) => [
-    ...occdStandaloneTargetNativeArtifacts(`${host.os}-${host.arch}`),
-    OCCD_CLI_ENTRY_FILENAME,
-    OCCD_CLI_PACKAGE_FILENAME,
-    OCCD_SERVER_TARGET_FILENAME
-  ]
+  requiredArtifacts: (host) => occdStandaloneArtifactFilenames(`${host.os}-${host.arch}`, [])
 }
 
 export const REMOTE_INSTALL_MODELS: readonly RemoteInstallModel[] = [

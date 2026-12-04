@@ -11,9 +11,10 @@ import {
 
 /** Dispatched stops cannot be canceled; their completion verdict remains authoritative. */
 export function cancelOCCdManagedStop(
-  request: OCCdManagedStopRequest
+  request: OCCdManagedStopRequest,
+  standingCancellation: 'canceled' | null = null
 ): OCCdManagedStopCancellation['outcome'] {
-  const outcome = claimOCCdManagedStopDecision(request, 'canceled')
+  const outcome = standingCancellation ?? claimOCCdManagedStopDecision(request, 'canceled')
   if (outcome === 'canceled') {
     withdrawOCCdManagedStopRequest(request)
   }

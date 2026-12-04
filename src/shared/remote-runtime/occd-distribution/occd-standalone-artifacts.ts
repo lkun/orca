@@ -1,6 +1,13 @@
 /** Standalone Bun slot manifest helpers (zero Node.js, node-pty, or @parcel/watcher).
  * Keep erasable-only TypeScript with zero relative imports so Node build scripts can load via type stripping. */
 
+/** Native executable binaries across POSIX and Windows (`.exe`) for format/arch verification. */
+export function isOCCdNativeBinaryArtifact(filename: string): boolean {
+  return /(?:^|\/)(?:(?:occd|rg|spawn-helper|occ-provider-exec|journal-file-lock|occ-terminal-host|occ-sidecar)|(?:occd|rg|occ|occ-terminal-host|occ-sidecar|journal-file-lock)\.exe)$/.test(
+    filename
+  )
+}
+
 const STANDALONE_COMMON_FILES: readonly string[] = [
   'out/cli/index.js',
   'out/package.json',
@@ -16,6 +23,9 @@ const STANDALONE_COMMON_FILES: readonly string[] = [
   'agent-identity-worker-entry.js',
   'bots-db-worker-entry.js',
   'codex-project-trust-worker-entry.js',
+  'codex-history-disk-usage-worker-entry.js',
+  'codex-account-copies-worker-entry.js',
+  'codex-rollout-history-references-worker-entry.js',
   'orchestration-reader-entry.js',
   'port-scan-command-worker-entry.js',
   'session-scanner-service-entry.js',
@@ -30,6 +40,7 @@ const STANDALONE_COMMON_FILES: readonly string[] = [
   'computer-use-linux/runtime.py',
   'computer-use-windows/runtime.ps1',
   'node_modules/emojibase-data/en/shortcodes/emojibase.json',
+  'node_modules/@linear/sdk/index.js',
   'ripgrep/licenses/JEMALLOC-COPYING',
   'ripgrep/licenses/LICENSE-MIT',
   'ripgrep/licenses/LLVM-LIBUNWIND-LICENSE.TXT',
@@ -61,10 +72,13 @@ export function occdStandaloneTargetNativeArtifacts(target: string): string[] {
     `occd${exe}`,
     `bin/occ-terminal-host${exe}`,
     `bin/occ-sidecar${exe}`,
+    `bin/journal-file-lock${exe}`,
     ripgrepArtifactForTarget(target)
   ]
   if (isWindowsTarget(target)) {
     files.push('windows-process-tree.node', 'windows-security.node', 'bin/occ.exe')
+  } else {
+    files.push('bin/occ-provider-exec')
   }
   return files
 }

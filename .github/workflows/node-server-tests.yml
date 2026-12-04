@@ -360,6 +360,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           overwrite: true
+      - name: Build Rust helpers for standalone Bun desktop template
+        if: inputs.build_template && inputs.standalone_bun
+        shell: bash
+        run: |
+          node config/scripts/native-build/build-occ-terminal-host.mjs
+          node config/scripts/native-build/build-occ-sidecar.mjs
+          target="$(node -p "process.platform === 'linux' ? \`linux-\${process.arch}-glibc\` : \`\${process.platform}-\${process.arch}\`")"
+          exe="$(node -p "process.platform === 'win32' ? '.exe' : ''")"
+          build_dir="$(node -p "\`\${process.platform}-\${process.arch}\`")"
+          mkdir -p "out/occd-rust-bins/$target"
+          cp "native/occ-terminal-host/.build/$build_dir/occ-terminal-host$exe" "out/occd-rust-bins/$target/"
+          cp "native/occ-sidecar/.build/$build_dir/occ-sidecar$exe" "out/occd-rust-bins/$target/"
+      - name: Upload Rust helpers for standalone Bun desktop template
+        if: inputs.build_template && inputs.standalone_bun
+        uses: actions/upload-artifact@v7
+        with:
+          name: occd-rust-bins-${{ matrix.os }}
+          path: out/occd-rust-bins/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
       - uses: actions/setup-node@v6
         if: runner.arch == 'X64'
         with:
@@ -618,6 +639,19 @@ jobs:
           pnpm build:occd
           pnpm test:node-server --artifact
           NODE_SERVER_QUALIFICATION
+      - name: Build musl Rust helpers for standalone Bun desktop template
+        if: inputs.build_template && inputs.standalone_bun
+        run: |
+          docker exec -i occd-alpine sh -s <<'MUSL_RUST_HELPERS'
+          set -eu
+          apk add --no-cache cargo rust
+          node config/scripts/native-build/build-occ-terminal-host.mjs
+          node config/scripts/native-build/build-occ-sidecar.mjs
+          arch="$(node -p "process.arch")"
+          mkdir -p "out/occd-rust-bins/linux-${arch}-musl"
+          cp "native/occ-terminal-host/.build/linux-${arch}/occ-terminal-host" "out/occd-rust-bins/linux-${arch}-musl/"
+          cp "native/occ-sidecar/.build/linux-${arch}/occ-sidecar" "out/occd-rust-bins/linux-${arch}-musl/"
+          MUSL_RUST_HELPERS
       - name: Clean up the Alpine qualification container
         if: always()
         run: docker rm --force occd-alpine
@@ -627,6 +661,15 @@ jobs:
         with:
           name: occd-prebuild-musl-${{ matrix.os }}
           path: out/occd-prebuilds/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - name: Upload musl Rust helpers for standalone Bun desktop template
+        if: inputs.build_template && inputs.standalone_bun
+        uses: actions/upload-artifact@v7
+        with:
+          name: occd-rust-bins-musl-${{ matrix.os }}
+          path: out/occd-rust-bins/
           if-no-files-found: error
           retention-days: 7
           overwrite: true
@@ -717,9 +760,22 @@ jobs:
         with:
           name: occd-mobile-web-bundle
           path: out/mobile-web
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: inputs.standalone_bun
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Collect per-target Rust helpers for standalone Bun template
+        if: inputs.standalone_bun
+        uses: actions/download-artifact@v8
+        with:
+          pattern: occd-rust-bins-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/occd-rust-bins
       - name: Build desktop occd template
         env:
           OCC_OCCD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
+          OCCD_RUST_BIN_DIR: ${{ inputs.standalone_bun && format('{0}/occd-rust-bins', runner.temp) || '' }}
         run: pnpm build:occd-template
       - name: Report the template size
         shell: bash

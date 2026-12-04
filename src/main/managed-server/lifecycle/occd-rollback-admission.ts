@@ -1,7 +1,34 @@
 import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { OCCdRollbackResult } from '../install/occd-remote-rollback'
 
-export function rollbackRecountRefusal(census: OCCdTerminalCensus): OCCdRollbackResult | null {
+export function rollbackLiveChatRefusal(
+  census: OCCdTerminalCensus
+): Extract<OCCdRollbackResult, { outcome: 'refused' }> | null {
+  return (census.chatSessions ?? 0) > 0
+    ? {
+        outcome: 'refused',
+        code: 'occd_rollback_chats_running',
+        reason: 'Close the chats running on this server before rolling it back.'
+      }
+    : null
+}
+
+export function rollbackRecountRefusal(
+  census: OCCdTerminalCensus,
+  requireOwnedFence: boolean
+): OCCdRollbackResult | null {
+  const chats = rollbackLiveChatRefusal(census)
+  if (chats) {
+    return chats
+  }
+  if (requireOwnedFence && (!census.admissionClosedUntil || census.chatSessions !== 0)) {
+    return {
+      outcome: 'refused',
+      code: 'occd_rollback_census_unavailable',
+      reason:
+        'OCC could not fence new launches and verify that the server has no running chats. Retry when the host answers.'
+    }
+  }
   const live = census.liveSessions
   if (live === 0) {
     return null

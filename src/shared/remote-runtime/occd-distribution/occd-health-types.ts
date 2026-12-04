@@ -61,6 +61,7 @@ export type OCCdHealth = {
   profileStateAuthority?: OCCdProfileStateAuthoritySelection
   /** Absent on old builds that still require SIGTERM stopping. */
   stopRequests?: typeof OCCD_STOP_REQUESTS_CAPABILITY
+  fencedManagedStop?: true
   /** Managed launches only; older/user-started builds omit prior idle-stop outcomes. */
   previousIdleStop?: OCCdIdleStopRecord | null
   /** Older builds omit it; null means the previous run stopped cleanly or its boot is unknown. */

@@ -1,7 +1,7 @@
 import { writeOCCdActivationRecord } from '../activation/occd-activation-record-store'
 import type { OCCdActivationRecoveryResult } from '../activation/occd-activation-recovery'
 import type { OCCdDecommissionRecoveryPlan } from './occd-decommission-transaction'
-import { settleOCCdDecommissionStop } from './occd-decommission-stop'
+import { recoverFencedOCCdStop, settleOCCdDecommissionStop } from './occd-decommission-stop'
 import {
   occdLivenessProbeCommand,
   occdLivenessProvenExited,
@@ -30,7 +30,9 @@ export async function reconcileOCCdDecommission(
     }
   }
   if (plan.action === 'resume-stop') {
-    const settlement = await settleOCCdDecommissionStop(options, plan.request)
+    const settlement = await (plan.request.schemaVersion === 2
+      ? recoverFencedOCCdStop(options, plan.request)
+      : settleOCCdDecommissionStop(options, plan.request))
     if (settlement.state === 'unsettled') {
       return {
         outcome: 'refused',

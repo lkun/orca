@@ -1,6 +1,14 @@
 import '../memory/host-malloc-tunables-claim'
 import '../ipc/pty/host-env/inherited-occ-identity-claim'
+import '../layout-owner/server-layout-owner-claim'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
+import {
+  OCCD_VERSION,
+  OCCD_VERSION_FILENAME
+} from '../../shared/remote-runtime/occd-distribution/occd-artifacts'
+import { installSiblingDir } from '../../shared/runtime/install-sibling-require'
 import { main } from './serve-startup/occd-command-startup'
 import { resolveOCCdExitCode } from './serve-startup/occd-exit-code'
 import { reserveServeStdoutForReadiness } from '../server/serve-stdout-boundary'
@@ -34,7 +42,7 @@ import { runWindowsBreakawayLaunchIfRequested } from './runtime-launch/windows-b
 import { parseArgs } from './serve-startup/occd-command-arguments'
 import { OCCD_RECLAIM_STALE_LOCK_FLAG } from '../../shared/remote-runtime/occd-lifecycle/occd-stale-lock-reclaim'
 import { installFatalSignalListenerGuard } from '../crash-reporting/fatal-signal-listener-guard'
-import { resolveRustDaemonBinary } from '../daemon/launch/rust-daemon-launch'
+import { resolveRustPtyHostBinary } from '../pty/rust-pty-host/rust-pty-binary-path'
 import { OCCD_STARTUP_FAILURE_PREFIX } from '../../shared/remote-runtime/occd-lifecycle/occd-startup-failure'
 
 // A fatal V8 trap must crash, never spin on a JS fault-signal listener.
@@ -75,9 +83,30 @@ if (process.argv.includes('--occd-smoke-load-check')) {
   startOCCdProcess()
 }
 
+async function readOCCdCliVersion(): Promise<string> {
+  try {
+    const raw = (
+      await readFile(join(installSiblingDir(dirname(__filename)), OCCD_VERSION_FILENAME), 'utf8')
+    ).trim()
+    if (raw) {
+      return raw
+    }
+  } catch {
+    // Fall back to the compiled version constant when `.version` is absent (dev runs).
+  }
+  return OCCD_VERSION
+}
+
 function startOCCdProcess(): void {
   try {
     const argv = process.argv.slice(2)
+    if ((argv.includes('--version') || argv.includes('-v')) && parseArgs(argv).version) {
+      void readOCCdCliVersion().then((version) => {
+        process.stdout.write(`${version}\n`)
+        process.exit(0)
+      }, failStartup)
+      return
+    }
     if ((argv.includes('--help') || argv.includes('-h')) && parseArgs(argv).help) {
       void main(argv).catch(failStartup)
       return
@@ -85,7 +114,7 @@ function startOCCdProcess(): void {
     assertOCCdServerRuntime()
     const flag = process.argv[2]
     if (flag === OCCD_NATIVE_PREFLIGHT_FLAG && process.argv.length === 3) {
-      void resolveRustDaemonBinary()
+      void resolveRustPtyHostBinary()
         .then((rustBin) => {
           if (rustBin) {
             const report = formatOCCdNativePreflightReport('ok', null)
@@ -124,9 +153,9 @@ function startOCCdProcess(): void {
           onNodePtyLoadFailure(() => void discardBundledOCCdStartupQualification())
           // Probe before deferred node-pty loading can crash this process; skip when the Rust
           // occ-terminal-host binary is active or a slot qualified on this unchanged host.
-          const rustDaemonActive = (await resolveRustDaemonBinary()) !== null
+          const rustPtyHostActive = (await resolveRustPtyHostBinary()) !== null
           if (
-            runOCCdNativePreflightVerdict({ qualified: qualified || rustDaemonActive }) !== 'ok'
+            runOCCdNativePreflightVerdict({ qualified: qualified || rustPtyHostActive }) !== 'ok'
           ) {
             forgetBundledOCCdStartupQualification()
           }

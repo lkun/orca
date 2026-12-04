@@ -24,6 +24,10 @@ import { prependOCCCliDirToChildPath } from '../../../cli/launchers/occ-cli-chil
 import { AGENT_HOOK_RUNTIME_ENV_KEYS } from '../../../ipc/pty/host-env/spawn-env-keys'
 import { REMOTE_RUNTIME_SELECTOR_ENV_KEYS } from '../../../ipc/pty/host-env/inherited-occ-identity-env'
 import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
+import { LAYOUT_OWNER_ENV_KEYS } from '../../../../shared/workspace-layout/layout-owner-startup'
+
+/** Substituted by the dark builds (config/dark-build-switches.cjs); undeclared elsewhere. */
+declare const OCC_LAYOUT_OWNER: 'window' | 'main' | undefined
 
 /** Remove inherited pane identity so hooks and the CLI cannot attribute the chat to the host's launching pane; the seal keeps a worker's own handle. */
 export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
@@ -35,7 +39,12 @@ export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
   'OCC_AGENT_LAUNCH_TOKEN',
   OCC_SCRUB_SAFE_PANE_ENV,
   OCC_SCRUB_SAFE_LAUNCH_ENV,
-  ...AGENT_HOOK_RUNTIME_ENV_KEYS
+  ...AGENT_HOOK_RUNTIME_ENV_KEYS,
+  // OCC's own layout path, as in terminals (build-mode-env.ts).
+  // oxlint-disable-next-line unicorn/no-typeof-undefined -- undeclared outside dark builds; a bare read throws.
+  ...(typeof OCC_LAYOUT_OWNER !== 'undefined' && OCC_LAYOUT_OWNER === 'main'
+    ? LAYOUT_OWNER_ENV_KEYS
+    : [])
 ]
 
 export type SealedStructuredSessionChild = {

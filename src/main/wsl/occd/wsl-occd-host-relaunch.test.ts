@@ -18,8 +18,22 @@ vi.mock('../../managed-server/activation/occd-activation-lock', () => ({
 vi.mock('../../managed-server/activation/occd-activation-record-store', () => ({
   readOCCdActivationRecord: async () => ({ active: '1.4.269' })
 }))
-vi.mock('../../managed-server/lifecycle/occd-managed-remote-stop', () => ({
-  readRemoteOCCdManagedStopTarget: async () => ({ state: 'ready', context: {} })
+vi.mock(import('../../managed-server/lifecycle/occd-managed-remote-stop'), async (original) => ({
+  ...(await original()),
+  readRemoteOCCdManagedStopTarget: async () => ({
+    state: 'ready',
+    fencedManagedStop: true,
+    context: {
+      version: '1.4.269',
+      runtimeId: 'test-runtime',
+      instance: {
+        pid: 1,
+        startedAtMs: 2000,
+        nonce: 'test-start',
+        lockPath: '/home/qa/.occ/occd.lock'
+      }
+    }
+  })
 }))
 vi.mock('../../managed-server/lifecycle/occd-rollback-terminal-barrier', () => ({
   stopIncumbentBehindTerminalBarrier: stopIncumbent
@@ -43,7 +57,7 @@ function relaunch(census: OCCdTerminalCensus, recounted: OCCdTerminalCensus = ce
   const incumbent: WslOCCdIncumbent = {
     census,
     readiness: null,
-    recount: async () => recounted,
+    recount: async () => ({ ...recounted, admissionClosedUntil: 60_000 }),
     releaseAdmission: async () => {}
   }
   // Restarts are remembered per environment for the session; keep cases independent.

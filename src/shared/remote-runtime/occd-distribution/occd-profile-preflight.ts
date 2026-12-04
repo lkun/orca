@@ -3,6 +3,8 @@ import { z } from 'zod'
 
 export const OCCD_PROFILE_PREFLIGHT_FLAG = '--occd-profile-state-preflight'
 export const OCCD_STARTUP_PREFLIGHT_FLAG = '--occd-startup-preflight'
+/** Asks a profile preflight to record the slot's startup qualification; a build that predates it ignores the variable. */
+export const OCCD_RECORD_STARTUP_QUALIFICATION_ENV = 'OCCD_RECORD_STARTUP_QUALIFICATION'
 export const OCCD_PROFILE_PREFLIGHT_TIMEOUT_MS = 90_000
 // Server startup follows the disposable native/SQLite probe on every bundled launch.
 export const OCCD_STARTUP_READINESS_TIMEOUT_MS = OCCD_PROFILE_PREFLIGHT_TIMEOUT_MS + 90_000
@@ -24,7 +26,20 @@ export const occdProfilePreflightResponseSchema = z.object({
   sqliteVersion: z.string().min(1),
   revision: z.number().int().positive(),
   /** Daemon generations alive under the served data root, when asked; null when unverifiable. */
-  liveDaemonProtocols: z.array(z.number().int().positive()).nullable().optional()
+  liveDaemonProtocols: z.array(z.number().int().positive()).nullable().optional(),
+  /** Candidate daemon protocol facts so older updaters can check live daemon compatibility. */
+  daemonProtocol: z
+    .object({
+      protocolVersion: z.number().int().positive(),
+      previousProtocolVersions: z.array(z.number().int().positive())
+    })
+    .optional(),
+  /** Declared from the build's own code: it waits for its supervisor's commit and takes no agent work before it. */
+  candidateCommit: z
+    .object({ supervisorIpc: z.string().min(1), heldIngress: z.boolean() })
+    .optional(),
+  /** This run recorded the slot's startup qualification for its next launch. */
+  startupQualified: z.boolean().optional()
 })
 
 export type OCCdProfilePreflightResponse = z.infer<typeof occdProfilePreflightResponseSchema>

@@ -319,6 +319,7 @@ export abstract class OCCRuntimeWithCloseStructuredAgentSessionTab extends OCCRu
   private readonly queueChatTabChanges = createChatTabLayoutQueue({
     sessionOf: (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId),
     hostIdOf: (worktreeId) => this.getWorkspaceSessionHostIdForWorktree(worktreeId),
+    cacheOwner: () => this.store,
     apply: (command, run) => this.applyLayoutCommand(command, run)
   })
 }

@@ -3,6 +3,10 @@ import { installBestEffortSocketTypeOfService } from '../network/best-effort-soc
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
 import { quitProcess } from './quit/process-quit-request'
 import { existsSync, mkdirSync } from 'node:fs'
+import {
+  captureOCCRootTraceAtEntry,
+  savedOCCProfileMarkers
+} from '../agent-hooks/installation/occ-root-trace'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getVersionManagerBinPaths } from '../codex-cli/command'
@@ -242,6 +246,10 @@ function areSameE2EHomePath(left: string, right: string): boolean {
 
 export function configureOCCUserDataPathEnv(): void {
   const userDataPath = app.getPath('userData')
+  captureOCCRootTraceAtEntry(
+    [userDataPath, join(homedir(), '.occ')],
+    savedOCCProfileMarkers(userDataPath)
+  )
   // Validate final userData before instance locking; preflight catches refusals and exits serve.
   const serveProfileRefusal = checkServeUserDataPath({
     isServeMode: process.argv.includes('--serve'),

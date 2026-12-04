@@ -63,7 +63,8 @@ export function initialOCCdActivationAdmissionCommand(
   // The subshell turns the selector's `exit 78` into silence, which parses as unverifiable.
   // BUN_BE_BUN=1 switches standalone Bun binaries into interpreter mode (harmlessly ignored by Node).
   return (
-    `(${selectOCCdSlotRuntimeCommand(host, remoteInstallDir, legacyNodePath)}; ` +
+    `(cd ${quotePosixShell(remoteInstallDir)} >/dev/null 2>&1 || exit 1; unset BUN_OPTIONS; ` +
+    `${selectOCCdSlotRuntimeCommand(host, remoteInstallDir, legacyNodePath)}; ` +
     `BUN_BE_BUN=1 "$occd_runtime" -e ${quotePosixShell(script)} ${quotePosixShell(JSON.stringify(owners))})`
   )
 }

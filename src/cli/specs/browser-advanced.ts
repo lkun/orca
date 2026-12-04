@@ -112,9 +112,10 @@ export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarg
   },
   {
     path: ['dblclick'],
-    summary: 'Double-click element by ref',
-    usage: 'occ dblclick --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
+    summary: 'Double-click element by ref or CSS/XPath selector',
+    usage:
+      'occ dblclick (--element <ref|selector> | --selector <css|xpath>) [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'element', 'selector', 'worktree']
   },
   {
     path: ['forward'],
@@ -125,52 +126,29 @@ export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarg
   {
     path: ['scrollintoview'],
     summary: 'Scroll element into view',
-    usage: 'occ scrollintoview --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
+    usage:
+      'occ scrollintoview (--element <ref|selector> | --selector <css|xpath>) [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'element', 'selector', 'worktree']
   },
   {
     path: ['get'],
     summary: 'Get element property (text, html, value, url, title, count, box)',
-    usage: 'occ get --what <property> [--element <ref>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'worktree']
+    usage:
+      'occ get --what <property> [--element <ref|selector> | --selector <css|xpath>] [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'selector', 'worktree']
   },
   {
     path: ['is'],
     summary: 'Check element state (visible, enabled, checked)',
-    usage: 'occ is --what <state> --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'worktree']
+    usage:
+      'occ is --what <state> (--element <ref|selector> | --selector <css|xpath>) [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'selector', 'worktree']
   },
   {
     path: ['inserttext'],
     summary: 'Insert text without key events',
     usage: 'occ inserttext --text <text> [--worktree <selector>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'text', 'worktree']
-  },
-  {
-    path: ['mouse', 'move'],
-    summary: 'Move mouse to x,y coordinates',
-    usage: 'occ mouse move --x <n> --y <n> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'x', 'y', 'worktree']
-  },
-  {
-    path: ['mouse', 'down'],
-    summary: 'Press mouse button',
-    usage:
-      'occ mouse down [--button <left|right|middle|back|forward>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'button', 'worktree']
-  },
-  {
-    path: ['mouse', 'up'],
-    summary: 'Release mouse button',
-    usage:
-      'occ mouse up [--button <left|right|middle|back|forward>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'button', 'worktree']
-  },
-  {
-    path: ['mouse', 'wheel'],
-    summary: 'Scroll wheel',
-    usage: 'occ mouse wheel --dy <n> [--dx <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dy', 'dx', 'worktree']
   },
   {
     path: ['find'],

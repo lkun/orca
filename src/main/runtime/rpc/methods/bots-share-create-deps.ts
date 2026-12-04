@@ -4,23 +4,31 @@ import { botsRootFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
 import type { BotShareCreateDeps } from '../../../bots/sharing/bot-share-create'
 import type { OCCRuntimeService } from '../../occ-runtime'
 
-export function botShareCreateDeps(runtime: OCCRuntimeService): BotShareCreateDeps {
+export function botShareCreateDeps(
+  runtime: OCCRuntimeService,
+  remoteOffer = false
+): BotShareCreateDeps {
   return {
     bots: runtime.bots,
     filesystem: localBotHomeFilesystem,
     botsRoot: () => botsRootFolder(),
     reviewed: async (reviewId) => (await runtime.botShares()).reviewed(reviewId),
     createPausedSchedule: async (bot, schedule) => {
-      await runtime.createAutomation({
-        name: schedule.name,
-        prompt: schedule.prompt,
-        agentId: bot.agent,
-        bot: { botId: bot.id, runsIn: 'new', resultsTo: 'chat' },
-        rrule: schedule.rrule,
-        dtstart: Date.now(),
-        ...(schedule.timezone ? { timezone: schedule.timezone, timezoneExplicit: true } : {}),
-        enabled: false
-      })
+      await runtime.createAutomation(
+        {
+          name: schedule.name,
+          prompt: schedule.prompt,
+          agentId: bot.agent,
+          bot: { botId: bot.id, runsIn: 'new', resultsTo: 'chat' },
+          rrule: schedule.rrule,
+          dtstart: Date.now(),
+          ...(schedule.timezone ? { timezone: schedule.timezone, timezoneExplicit: true } : {}),
+          enabled: false
+        },
+        undefined,
+        undefined,
+        remoteOffer ? bot.id : undefined
+      )
     }
   }
 }

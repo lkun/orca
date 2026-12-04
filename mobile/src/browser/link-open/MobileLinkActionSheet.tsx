@@ -11,7 +11,7 @@ export function MobileLinkActionSheet(props: {
   url: string
   // Called once the sheet has slid away; the URL stays on screen until then.
   onClose: () => void
-  // Absent where an OCC browser tab cannot open (floating workspace, or a host without streaming).
+  // Absent where an OCC browser tab cannot open (a host without streaming, or an older one in the Floating Workspace).
   openInOCC?: (url: string) => void
 }): React.JSX.Element {
   const { url, onClose, openInOCC } = props

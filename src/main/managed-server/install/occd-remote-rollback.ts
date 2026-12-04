@@ -28,9 +28,9 @@ export type OCCdRollbackOptions = {
   port: number
   census: OCCdTerminalCensus
   /** Close terminal admission, then recount under the host lock; any failure is unverifiable. */
-  recountCensus: () => Promise<OCCdTerminalCensus>
+  recountCensus: (admissionFenceId?: string) => Promise<OCCdTerminalCensus>
   /** Reopen admission if rollback leaves the incumbent serving. */
-  releaseIncumbentAdmission: () => Promise<void>
+  releaseIncumbentAdmission: (admissionFenceId?: string) => Promise<void>
   /** Expected hash from the client's copy of the rollback target. */
   targetBuildHash: string
   /** Protocol facts from the same target bytes. */

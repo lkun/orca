@@ -41,10 +41,18 @@ import {
   OCCD_WINDOWS_CLI_LAUNCHER_FILENAME,
   occdRipgrepArtifact
 } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
+import {
+  agentBrowserDependencyBinaryPath,
+  occdAgentBrowserNativeName
+} from '../../../../src/shared/remote-runtime/occd-distribution/occd-agent-browser-name.ts'
 import { computeOCCdFullVersion } from './occd-artifact-version.mjs'
+import { stageOCCdLinearSdk } from './occd-linear-sdk-package.mjs'
 import { stageOCCdMobileWebBundle } from './occd-mobile-web-bundle.mjs'
+import { stageOCCdWindowsCliLauncher } from './occd-windows-cli-launcher.mjs'
 import { stageOCCdWindowsProcessTree } from './occd-windows-process-tree.mjs'
 import { stageOCCdWindowsSecurity } from './occd-windows-security.mjs'
+import { resolveBuildSourceCommit } from '../../build-identity/build-source-commit.mjs'
+import { verifyNativeBinaryFormat } from '../../native-build/native-binary-format.mjs'
 
 const ROOT = join(import.meta.dirname, '../../..', '..')
 const argv = process.argv.slice(2)
@@ -87,20 +95,62 @@ const targetPlatform = bunTarget
       : 'linux'
   : process.platform
 const targetArch = bunTarget ? (bunTarget.includes('arm64') ? 'arm64' : 'x64') : process.arch
+function detectHostLinuxLibc() {
+  if (process.platform !== 'linux') {
+    return null
+  }
+  const report = process.report?.getReport?.()
+  const header = report && typeof report === 'object' ? report.header : null
+  return header && typeof header.glibcVersionRuntime === 'string' && header.glibcVersionRuntime
+    ? 'glibc'
+    : 'musl'
+}
+
+const hostLibc = detectHostLinuxLibc()
+const targetLibc =
+  targetPlatform === 'linux'
+    ? bunTarget
+      ? bunTarget.includes('musl')
+        ? 'musl'
+        : 'glibc'
+      : (hostLibc ?? 'glibc')
+    : null
 const buildTargetKey = `${targetPlatform}-${targetArch}`
+const serverTarget = targetPlatform === 'linux' ? `${buildTargetKey}-${targetLibc}` : buildTargetKey
+const isHostTarget =
+  targetPlatform === process.platform &&
+  targetArch === process.arch &&
+  (targetPlatform !== 'linux' || targetLibc === hostLibc)
+const formatOptions = targetLibc ? { libc: targetLibc } : {}
 const exeSuffix = isWindowsTarget ? '.exe' : ''
 const occdBinPath = join(outDir, `occd${exeSuffix}`)
 
 function resolveRustBinary(crateName, binName) {
   const filename = `${binName}${exeSuffix}`
   const explicitDir = process.env.OCCD_RUST_BIN_DIR
-  const candidates = [
-    ...(explicitDir ? [join(explicitDir, filename)] : []),
-    join(ROOT, 'native', crateName, '.build', targetArch, filename),
-    join(ROOT, 'native', crateName, 'target', 'release', filename),
-    join(ROOT, 'native', crateName, 'target', 'debug', filename)
+  const targetQualified = [
+    ...(explicitDir
+      ? [join(explicitDir, serverTarget, filename), join(explicitDir, buildTargetKey, filename)]
+      : []),
+    join(ROOT, 'native', crateName, '.build', serverTarget, filename),
+    join(ROOT, 'native', crateName, '.build', buildTargetKey, filename),
+    ...(crateName === 'provider-exec'
+      ? [join(ROOT, 'out', 'occd-prebuilds', serverTarget, 'provider-exec', filename)]
+      : []),
+    ...(crateName === 'journal-file-lock'
+      ? [join(ROOT, 'out', 'occd-prebuilds', serverTarget, filename)]
+      : [])
   ]
-  return candidates.find((candidate) => existsSync(candidate)) ?? null
+  const hostFallbacks = isHostTarget
+    ? [
+        ...(explicitDir ? [join(explicitDir, filename)] : []),
+        join(ROOT, 'native', crateName, '.build', targetArch, filename),
+        join(ROOT, 'native', crateName, '.build', filename),
+        join(ROOT, 'native', crateName, 'target', 'release', filename),
+        join(ROOT, 'native', crateName, 'target', 'debug', filename)
+      ]
+    : []
+  return [...targetQualified, ...hostFallbacks].find((candidate) => existsSync(candidate)) ?? null
 }
 
 rmSync(outDir, { recursive: true, force: true })
@@ -129,19 +179,30 @@ if (compileResult.status !== 0) {
 if (!isWindowsTarget) {
   chmodSync(occdBinPath, 0o755)
 }
+verifyNativeBinaryFormat(occdBinPath, targetPlatform, targetArch, formatOptions)
 
 // 2. Stage sibling Rust & native helper binaries into `bin/`.
 for (const [crateName, binName, required] of [
   ['occ-terminal-host', 'occ-terminal-host', true],
   ['occ-sidecar', 'occ-sidecar', true],
-  ['journal-file-lock', 'journal-file-lock', false],
-  ['provider-exec', 'occ-provider-exec', false]
+  ['journal-file-lock', 'journal-file-lock', true],
+  ['provider-exec', 'occ-provider-exec', !isWindowsTarget]
 ]) {
-  const source = resolveRustBinary(crateName, binName)
+  let source = resolveRustBinary(crateName, binName)
+  if (!source && crateName === 'journal-file-lock' && isHostTarget) {
+    const buildLock = spawnSync(
+      process.execPath,
+      [join(ROOT, 'config/scripts/native-build/build-journal-file-lock.mjs')],
+      { cwd: ROOT, stdio: 'inherit' }
+    )
+    if (buildLock.status === 0) {
+      source = resolveRustBinary(crateName, binName)
+    }
+  }
   if (!source) {
     if (required) {
       throw new Error(
-        `[build-occd-bun] Required Rust binary ${binName}${exeSuffix} not found; build native/${crateName} or set OCCD_RUST_BIN_DIR.`
+        `[build-occd-bun] Required native binary ${binName}${exeSuffix} not found for ${serverTarget}; build native/${crateName} or set OCCD_RUST_BIN_DIR.`
       )
     }
     continue
@@ -151,6 +212,7 @@ for (const [crateName, binName, required] of [
   if (!isWindowsTarget) {
     chmodSync(dest, 0o755)
   }
+  verifyNativeBinaryFormat(dest, targetPlatform, targetArch, formatOptions)
 }
 
 // 3. Build child worker scripts flat beside `occd` and the bundled `occ` CLI entry.
@@ -175,48 +237,28 @@ await Promise.all([
       logLevel: 'error'
     })
   ),
-  buildOCCdCli(join(outDir, OCCD_CLI_ENTRY_FILENAME))
+  buildOCCdCli(join(outDir, OCCD_CLI_ENTRY_FILENAME)),
+  stageOCCdLinearSdk(ROOT, outDir)
 ])
 const { version: cliVersion } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const cliPackagePath = join(outDir, OCCD_CLI_PACKAGE_FILENAME)
 mkdirSync(dirname(cliPackagePath), { recursive: true })
 writeFileSync(
   cliPackagePath,
-  `${JSON.stringify({ type: 'commonjs', private: true, version: cliVersion })}\n`
+  `${JSON.stringify({ type: 'commonjs', private: true, version: cliVersion, commit: resolveBuildSourceCommit() })}\n`
 )
-const serverTarget =
-  targetPlatform === 'linux'
-    ? `${buildTargetKey}-${bunTarget?.includes('musl') ? 'musl' : 'glibc'}`
-    : buildTargetKey
 writeFileSync(join(outDir, OCCD_SERVER_TARGET_FILENAME), `${serverTarget}\n`)
 
 // 3b. On Windows targets, stage N-API addons (`windows-process-tree.node`, `windows-security.node`) and `bin/occ.exe`.
 if (isWindowsTarget) {
-  for (const [label, stage] of [
-    ['windows-process-tree', () => stageOCCdWindowsProcessTree(ROOT, outDir, buildTargetKey)],
-    ['windows-security', () => stageOCCdWindowsSecurity(ROOT, outDir, buildTargetKey)]
-  ]) {
-    try {
-      stage()
-    } catch (error) {
-      if (process.platform === 'win32') {
-        throw error
-      }
-      console.warn(
-        `[build-occd-bun] Skipping ${String(label)} addon during non-Windows cross-compile: ${error instanceof Error ? error.message : String(error)}`
-      )
-    }
-  }
-  const winCliSrc = [
-    join(ROOT, '.build', 'windows-cli-launcher', targetArch, 'occ.exe'),
-    join(ROOT, '.build', 'windows-cli-launcher', 'occ.exe'),
-    join(ROOT, 'native', 'windows-cli-launcher', '.build', targetArch, 'occ.exe')
-  ].find((candidate) => existsSync(candidate))
-  if (winCliSrc) {
-    const winCliDest = join(outDir, ...OCCD_WINDOWS_CLI_LAUNCHER_FILENAME.split('/'))
-    mkdirSync(dirname(winCliDest), { recursive: true })
-    copyFileSync(winCliSrc, winCliDest)
-  }
+  stageOCCdWindowsProcessTree(ROOT, outDir, buildTargetKey)
+  stageOCCdWindowsSecurity(ROOT, outDir, buildTargetKey)
+  stageOCCdWindowsCliLauncher(ROOT, outDir, buildTargetKey)
+  verifyNativeBinaryFormat(
+    join(outDir, ...OCCD_WINDOWS_CLI_LAUNCHER_FILENAME.split('/')),
+    'win32',
+    targetArch
+  )
 }
 
 // 4. Stage static runtime assets (emoji shortcodes, ripgrep + licenses, computer-use runtimes, mobile-web, native-chat visuals).
@@ -236,15 +278,19 @@ const ripgrepSrc = join(
   ripgrepPlatform,
   ripgrepName
 )
-if (existsSync(ripgrepSrc)) {
-  const ripgrepDir = join(outDir, 'ripgrep', ripgrepPlatform)
-  mkdirSync(ripgrepDir, { recursive: true })
-  const ripgrepDest = join(ripgrepDir, ripgrepName)
-  copyFileSync(ripgrepSrc, ripgrepDest)
-  if (!isWindowsTarget) {
-    chmodSync(ripgrepDest, 0o755)
-  }
+if (!existsSync(ripgrepSrc)) {
+  throw new Error(
+    `[build-occd-bun] Required ripgrep binary missing for ${serverTarget}: ${ripgrepSrc}`
+  )
 }
+const ripgrepDir = join(outDir, 'ripgrep', ripgrepPlatform)
+mkdirSync(ripgrepDir, { recursive: true })
+const ripgrepDest = join(ripgrepDir, ripgrepName)
+copyFileSync(ripgrepSrc, ripgrepDest)
+if (!isWindowsTarget) {
+  chmodSync(ripgrepDest, 0o755)
+}
+verifyNativeBinaryFormat(ripgrepDest, targetPlatform, targetArch, formatOptions)
 cpSync(join(ROOT, 'resources', 'licenses', 'ripgrep'), join(outDir, 'ripgrep', 'licenses'), {
   recursive: true
 })
@@ -255,6 +301,25 @@ for (const artifact of OCCD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(outDir, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(outDir, ...artifact.split('/')))
 }
+let stagedAgentBrowserFilename = null
+if (process.env.OCCD_OMIT_AGENT_BROWSER === '0') {
+  const browserLibc = targetLibc ?? 'glibc'
+  const browserName = occdAgentBrowserNativeName(targetPlatform, targetArch, browserLibc)
+  const browserSrc = join(
+    ROOT,
+    'node_modules',
+    ...agentBrowserDependencyBinaryPath(targetPlatform, targetArch, browserLibc)
+  )
+  if (existsSync(browserSrc)) {
+    const browserDest = join(outDir, browserName)
+    copyFileSync(browserSrc, browserDest)
+    if (!isWindowsTarget) {
+      chmodSync(browserDest, 0o755)
+    }
+    verifyNativeBinaryFormat(browserDest, targetPlatform, targetArch, formatOptions)
+    stagedAgentBrowserFilename = browserName
+  }
+}
 if (existsSync(join(ROOT, 'out', 'mobile-web', 'manifest.json'))) {
   stageOCCdMobileWebBundle(outDir)
 }
@@ -264,19 +329,21 @@ let fullVersion
 if (existsSync(join(outDir, OCCD_MOBILE_WEB_MANIFEST))) {
   fullVersion = computeOCCdFullVersion(outDir, {
     target: serverTarget,
-    agentBrowserFilename: null,
+    agentBrowserFilename: stagedAgentBrowserFilename,
     standalone: true
   })
 } else {
+  // Match `listOCCdArtifactFilenames` / `readOCCdArtifactIdentity` fallback when mobile-web is absent.
+  const exeSuffix = isWindowsTarget ? '.exe' : ''
   const artifactHash = createHash('sha256')
-  for (const filename of [
+  for (const rel of [
     `occd${exeSuffix}`,
     `bin/occ-terminal-host${exeSuffix}`,
     `bin/occ-sidecar${exeSuffix}`
   ]) {
-    const fullPath = join(outDir, filename)
-    if (existsSync(fullPath)) {
-      artifactHash.update(readFileSync(fullPath))
+    const filePath = join(outDir, rel)
+    if (existsSync(filePath)) {
+      artifactHash.update(readFileSync(filePath))
     }
   }
   fullVersion = `${OCCD_VERSION}+${artifactHash.digest('hex').slice(0, 12)}`
@@ -289,12 +356,25 @@ console.log(
 
 // 5. Optional end-to-end smoke test (boots the compiled binary from an empty temp cwd).
 if (shouldSmoke) {
-  if (bunTarget && buildTargetKey !== `${process.platform}-${process.arch}`) {
-    console.log('[build-occd-bun] Skipping --smoke for cross-compiled target.')
+  if (!isHostTarget) {
+    console.log(`[build-occd-bun] Skipping --smoke for non-host target ${serverTarget}.`)
     process.exit(0)
   }
   const isolatedCwd = mkdtempSync(join(tmpdir(), 'occd-bun-smoke-'))
   try {
+    const expectedBuildHash = createHash('sha256')
+      .update(readFileSync(occdBinPath))
+      .digest('hex')
+      .slice(0, 16)
+    const versionCheck = spawnSync(occdBinPath, ['--version'], {
+      cwd: isolatedCwd,
+      encoding: 'utf8'
+    })
+    if (versionCheck.status !== 0 || versionCheck.stdout.trim() !== fullVersion) {
+      throw new Error(
+        `Version check failed (expected ${fullVersion}): status=${versionCheck.status} stdout=${versionCheck.stdout} stderr=${versionCheck.stderr}`
+      )
+    }
     const preflight = spawnSync(occdBinPath, ['--occd-native-preflight'], {
       cwd: isolatedCwd,
       encoding: 'utf8'
@@ -341,9 +421,18 @@ if (shouldSmoke) {
             rejectSmoke(new Error(`Expected live terminalDaemon in readiness JSON: ${readyLine}`))
             return
           }
-          if (stderr.includes('entry not found')) {
+          if (ready?.health?.buildHash !== expectedBuildHash) {
             child.kill('SIGKILL')
-            rejectSmoke(new Error(`Missing worker entry during Bun occd boot:\n${stderr}`))
+            rejectSmoke(
+              new Error(
+                `Readiness buildHash mismatch: got ${String(ready?.health?.buildHash)}, expected ${expectedBuildHash}`
+              )
+            )
+            return
+          }
+          if (stderr.includes('entry not found') || stderr.includes('journal-database-open')) {
+            child.kill('SIGKILL')
+            rejectSmoke(new Error(`Unexpected startup error during Bun occd boot:\n${stderr}`))
             return
           }
           child.kill('SIGTERM')

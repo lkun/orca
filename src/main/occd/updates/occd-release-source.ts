@@ -35,7 +35,7 @@ export type OCCdReleaseResolution =
   | { available: true; release: OCCdReleaseTarget }
   | { available: false; reason: 'not-published' | 'asset-missing' | 'non-stable-latest' }
 
-function occdLinuxServerAssetName(arch: LinuxServerArch): string {
+export function occdLinuxServerAssetName(arch: LinuxServerArch): string {
   return `occ-server-linux-${arch}.tar.gz`
 }
 

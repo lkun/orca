@@ -31,11 +31,6 @@ const {
   verifyMacTerminalHost
 } = require('./scripts/macos/terminal-host-bundle/macos-terminal-host-bundle.cjs')
 const {
-  buildMacRustTerminalHost,
-  macRustTerminalHostSignIgnore,
-  verifyMacRustTerminalHost
-} = require('./scripts/macos/terminal-host-bundle/macos-rust-terminal-host-bundle.cjs')
-const {
   assertPackagedNativeVariantsInstalled,
   assertProcessHostOutputBuilt,
   createPackagedRuntimeNodeModuleResources,
@@ -201,21 +196,27 @@ const emojiShortcodeDatasetResource = {
 const journalFileLockBuildDir = 'native/journal-file-lock/.build'
 const occSidecarBuildDir = 'native/occ-sidecar/.build'
 const occTerminalHostBuildDir = 'native/occ-terminal-host/.build'
+function createPlatformRustHelperResources(platform) {
+  const exe = platform === 'win32' ? '.exe' : ''
+  return [
+    {
+      from: `${occSidecarBuildDir}/${platform}-\${arch}`,
+      to: 'bin',
+      filter: [`occ-sidecar${exe}`]
+    },
+    {
+      from: `${occTerminalHostBuildDir}/${platform}-\${arch}`,
+      to: 'bin',
+      filter: [`occ-terminal-host${exe}`]
+    }
+  ]
+}
+
 const commonExtraResources = [
   {
     from: `${journalFileLockBuildDir}/\${arch}`,
     to: 'bin',
     filter: ['journal-file-lock', 'journal-file-lock.exe']
-  },
-  {
-    from: `${occSidecarBuildDir}/\${arch}`,
-    to: 'bin',
-    filter: ['occ-sidecar', 'occ-sidecar.exe']
-  },
-  {
-    from: `${occTerminalHostBuildDir}/\${arch}`,
-    to: 'bin',
-    filter: ['occ-terminal-host', 'occ-terminal-host.exe']
   },
   relayExtraResource,
   occdTemplateExtraResource,
@@ -372,6 +373,8 @@ module.exports = {
     '!out/electron-dev{,/**/*}',
     '!out/native{,/**/*}',
     '!out/packages{,/**/*}',
+    // The e2e harness's unsigned socket owner helper must never ship.
+    '!out/e2e-native{,/**/*}',
     // extraResources already ships relay; duplicating it in asar added 14MB and let script-heuristic quarantine gut the whole archive (#20966/#20972).
     '!out/relay{,/**/*}',
     '!electron.vite.config.{js,ts,mjs,cjs}',
@@ -509,10 +512,20 @@ module.exports = {
         const sidecarName =
           context.electronPlatformName === 'win32' ? 'occ-sidecar.exe' : 'occ-sidecar'
         const arch = normalizeElectronArchitecture(context.arch)
-        buildOCCSidecar(join(__dirname, '..', occSidecarBuildDir, arch, sidecarName), arch, {
-          platform: context.electronPlatformName,
-          optional: true
-        })
+        buildOCCSidecar(
+          join(
+            __dirname,
+            '..',
+            occSidecarBuildDir,
+            `${context.electronPlatformName}-${arch}`,
+            sidecarName
+          ),
+          arch,
+          {
+            platform: context.electronPlatformName,
+            optional: true
+          }
+        )
       }),
       import('./scripts/native-build/build-occ-terminal-host.mjs').then(
         ({ buildOCCTerminalHost }) => {
@@ -522,7 +535,13 @@ module.exports = {
               : 'occ-terminal-host'
           const arch = normalizeElectronArchitecture(context.arch)
           buildOCCTerminalHost(
-            join(__dirname, '..', occTerminalHostBuildDir, arch, binName),
+            join(
+              __dirname,
+              '..',
+              occTerminalHostBuildDir,
+              `${context.electronPlatformName}-${arch}`,
+              binName
+            ),
             arch,
             {
               platform: context.electronPlatformName,
@@ -781,6 +800,7 @@ module.exports = {
     ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
       ...commonExtraResources,
+      ...createPlatformRustHelperResources('win32'),
       ...windowsRuntimeResources,
       {
         from: 'resources/win32/bin/occ.cmd',
@@ -854,8 +874,10 @@ module.exports = {
       '/Contents/Resources/agent-browser-darwin-[^/]+$',
       // afterPack signs this permission-free nested app before sealing the outer bundle.
       '/Contents/Resources/OCC Menu Bar\\.app(?:/|$)',
-      ...macTerminalHostSignIgnore,
-      ...macRustTerminalHostSignIgnore
+      // afterPack signs these with their own entitlements; osx-sign would replace them with entitlementsInherit (#27320).
+      '/Contents/Resources/OCC Computer Use\\.app(?:/|$)',
+      '/Contents/MacOS/occ-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec)$',
+      ...macTerminalHostSignIgnore
     ],
     extendInfo: macUsageDescriptions,
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
@@ -864,6 +886,7 @@ module.exports = {
     notarize: isMacRelease,
     extraResources: [
       ...commonExtraResources,
+      ...createPlatformRustHelperResources('darwin'),
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/occ',
@@ -947,6 +970,7 @@ module.exports = {
     },
     extraResources: [
       ...commonExtraResources,
+      ...createPlatformRustHelperResources('linux'),
       ...createPackagedRuntimeNodeModuleResources('linux'),
       {
         from: 'native/wayland-clipboard/.build/${arch}/occ-wayland-clipboard',
@@ -1136,23 +1160,6 @@ async function packageMacTerminalHost(appPath, context) {
     usageDescriptions: macUsageDescriptions,
     expectedTeamId: isMacRelease ? OCC_MAC_TEAM_ID : null
   })
-  const rustHostPaths = await buildMacRustTerminalHost({
-    appPath,
-    iconPath: resolve(__dirname, '../resources/build/icon.icns'),
-    entitlementsPath: resolve(__dirname, '../resources/build/entitlements.mac.plist'),
-    usageDescriptions: macUsageDescriptions,
-    signCode: (path, { entitlements }) =>
-      signMacStandaloneHelper(path, 'rust terminal host', context.packager, entitlements),
-    required: isMacRelease
-  })
-  if (rustHostPaths) {
-    verifyMacRustTerminalHost({
-      appPath,
-      arch,
-      usageDescriptions: macUsageDescriptions,
-      expectedTeamId: isMacRelease ? OCC_MAC_TEAM_ID : null
-    })
-  }
 }
 
 async function signMacStandaloneHelper(helperPath, helperName, packager, entitlements) {

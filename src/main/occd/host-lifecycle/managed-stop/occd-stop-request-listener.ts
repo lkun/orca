@@ -11,7 +11,11 @@ import {
   validateOCCdManagedStopRequest
 } from './occd-managed-stop-request'
 import { claimOCCdManagedStopDecision } from './occd-managed-stop-decision'
-import { withdrawOCCdManagedStopRequest } from './occd-managed-stop-cancellation'
+import { cancelOCCdManagedStop } from './occd-managed-stop-cancellation'
+import {
+  holdOCCdTerminalAdmissionUntilExit,
+  ownsOCCdStopAdmissionFence
+} from './occd-stop-terminal-admission'
 import { hasErrorCode } from '../../../daemon/endpoint/identity/daemon-process-inspection'
 import { watchedDirectoryDeletionCheck } from '../../../../shared/file-watch/windows-deleted-directory-watch'
 import { OCCD_MANAGED_STOP_PREPARE_DEADLINE_MS } from './occd-stop-deadlines'
@@ -129,10 +133,18 @@ export function installOCCdStopRequestListeners(
         occdManagedStopRequestPath(managedStop.instance),
         (path) => {
           const request = validateOCCdManagedStopRequest(managedStop, path)
-          if (claimOCCdManagedStopDecision(request, 'dispatched') === 'canceled') {
-            // Withdraw canceled requests so later transactions can publish their own.
-            withdrawOCCdManagedStopRequest(request)
-            throw new Error('occd_managed_stop_canceled')
+          const decision = claimOCCdManagedStopDecision(request, 'dispatched', () =>
+            ownsOCCdStopAdmissionFence(request)
+          )
+          if (decision !== 'dispatched') {
+            cancelOCCdManagedStop(request, decision)
+            if (decision === 'canceled') {
+              throw new Error('occd_managed_stop_canceled')
+            }
+            return null
+          }
+          if (request.admissionDeadline !== undefined) {
+            holdOCCdTerminalAdmissionUntilExit()
           }
           return request
         },

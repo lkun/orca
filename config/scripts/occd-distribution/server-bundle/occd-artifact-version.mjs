@@ -20,9 +20,12 @@ export function computeOCCdFullVersion(
   for (const filename of filenames) {
     const artifactPath = join(artifactDir, filename)
     if (!existsSync(artifactPath)) {
+      const manifestFile = standalone
+        ? 'src/shared/remote-runtime/occd-distribution/occd-standalone-artifacts.ts'
+        : 'src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
       throw new Error(
-        `occd declares ${filename} in OCCD_ARTIFACTS but never emitted it. Add the build ` +
-          'step, or drop it from src/shared/remote-runtime/occd-distribution/occd-artifacts.ts.'
+        `occd declares ${filename} in ${standalone ? 'STANDALONE_COMMON_FILES' : 'OCCD_ARTIFACTS'} ` +
+          `but never emitted it. Add the build step, or drop it from ${manifestFile}.`
       )
     }
     hash.update(readFileSync(artifactPath))

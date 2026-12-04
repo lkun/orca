@@ -13,7 +13,6 @@ import {
   type OCCdServerTarballManifest
 } from '../../../../shared/remote-runtime/serve-supervisor/occd-supervised-update-handoff'
 import type { OCCdActivationRecord } from '../../../../main/managed-server/activation/occd-activation-record'
-import type { OCCdSlotOptions } from '../../../../main/managed-server/activation/occd-recovery-slot'
 import type { OCCdHostTransport } from '../../../../main/managed-server/install/occd-host-transport'
 import {
   computeRemoteInstallDir,
@@ -29,6 +28,11 @@ import {
 import type { RemoteHostPlatform } from '../../../../main/ssh/remote-host/ssh-remote-platform'
 import { errorMessage } from '../../../../shared/errors/error-message'
 import { isFile, pinnedNodeRuntime } from './serve-occd-pinned-runtime'
+import {
+  rememberSupervisorFenceTokens,
+  supervisedOCCdRecoveryOptions,
+  supervisedOCCdSlotOptions
+} from './serve-occd-recovery-options'
 
 export type ResolvedActiveOCCdSlot = Extract<ServeRuntimeSelection, { kind: 'occd' }> & {
   slotDir: string
@@ -83,18 +87,6 @@ export async function readBaseTarballManifest(
   }
 }
 
-function slotOptions(options: BootOptions): OCCdSlotOptions {
-  return {
-    conn: options.conn,
-    host: options.host,
-    remoteHome: options.userDataPath,
-    userDataDir: options.userDataPath,
-    nodePath: process.execPath,
-    bindHost: '127.0.0.1',
-    port: 0
-  }
-}
-
 /** Null names what is missing through `onMissing`; a slot is usable only with its pinned Node. */
 async function resolveSlot(
   options: BootOptions,
@@ -137,8 +129,7 @@ async function recoverInterruptedActivation(
 ): Promise<SupervisedOCCdBootBlocked | null> {
   const baseDir = join(options.appRoot, 'occd')
   const recovery = await recoverInterruptedOCCdActivation({
-    ...slotOptions(options),
-    skipIncumbentLaunch: true,
+    ...supervisedOCCdRecoveryOptions(options),
     fallbackIncumbent: async () => ({
       version: base.occdVersion,
       remoteDir: baseDir,
@@ -171,7 +162,7 @@ async function rollBackUnusableSlot(
 ): Promise<SupervisedOCCdBoot> {
   const active = record.active ?? ''
   let predecessor: ResolvedActiveOCCdSlot | null = null
-  const result = await rollBackUnchangedOCCdActivation(slotOptions(options), {
+  const result = await rollBackUnchangedOCCdActivation(supervisedOCCdSlotOptions(options), {
     activeVersion: active,
     provePredecessor: async (current) => {
       if (current.previous) {
@@ -232,6 +223,7 @@ async function rollBackUnusableSlot(
 export async function selectSupervisedOCCdBoot(
   options: BootOptions
 ): Promise<SupervisedOCCdBoot> {
+  rememberSupervisorFenceTokens(options.userDataPath)
   const base = await readBaseTarballManifest(options.appRoot)
   if (base?.runtime !== 'node') {
     return { kind: 'base', reason: base ? 'standalone-bun' : 'not-node-tarball' }

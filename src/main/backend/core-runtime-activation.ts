@@ -1,4 +1,5 @@
 import type { BackendCoreHost } from './core-runtime'
+import { dropUnhostedClientBrowserTabs } from '../runtime/browser/client-pages/client-hosted-browser-tab-records'
 import type { OCCdHandle } from '../occd/serve-startup/occd-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
 import { prepareBackendDaemon } from './core-daemon-startup'
@@ -29,7 +30,10 @@ import { createOCCdStartupTiming } from '../occd/diagnostics/occd-startup-timing
 import { restoreOCCdTerminalAuthority } from '../occd/host-runtime/occd-restored-terminal-authority'
 import { installOCCdFeatureReadiness } from '../runtime/rpc/startup/occd-readiness'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
-import { commitOCCdCandidateWithHealth } from '../occd/host-lifecycle/occd-supervisor-channel'
+import {
+  commitOCCdCandidateWithHealth,
+  occdCandidateUncommitted
+} from '../occd/host-lifecycle/occd-supervisor-channel'
 import { installOCCdConnectorHost } from '../occd/occd-occ-account'
 import {
   attachOCCdRuntimeServices,
@@ -131,7 +135,9 @@ export async function activateBackendRuntime(
   await startOCCdAgentHookServer(agentHookServer, {
     env: 'production',
     userDataPath: runtimeUserDataPath,
-    statusHooksEnabled: isAgentStatusHooksEnabled(profileStore.getSettings())
+    statusHooksEnabled: isAgentStatusHooksEnabled(profileStore.getSettings()),
+    // A candidate that is rejected is restored from a snapshot, so it must accept no agent's work until it commits.
+    holdIngress: occdCandidateUncommitted()
   })
 
   // Reconcile, daemon and runtime all consume this environment.
@@ -143,6 +149,9 @@ export async function activateBackendRuntime(
   )
 
   // Boots the chat writer during the daemon wait, after login env; restoration consumes this attempt.
+  const { installLegacyJournalRetirementRelay } =
+    await import('../native-chat/agent-session-journal/journal-legacy-retirement-relay')
+  registerCleanup(installLegacyJournalRetirementRelay())
   const chatJournal = await startOCCdAgentSessionRecordStoreOpen(profileStore)
 
   // Install the daemon provider before PTY handlers can route their first call.
@@ -203,6 +212,7 @@ export async function activateBackendRuntime(
       }
     }
   })
+  bindOCCdStopTerminalAdmission(runtime.terminalUpdateAdmission)
   profileShutdown.paneGrids = runtime
   profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)
@@ -243,6 +253,7 @@ export async function activateBackendRuntime(
 
   // Recover browser/orchestration authority before clients attach to the runtime graph.
   runtime.rehydrateClientHostedBrowserPages()
+  dropUnhostedClientBrowserTabs(runtime)
 
   await restoreOCCdTerminalAuthority(runtime, timed, featureReadiness)
   runtime.agentTransitions.seedRestoredRows()
@@ -264,7 +275,6 @@ export async function activateBackendRuntime(
   const connector = await installOCCdConnectorHost(runtime, profileStore, registerCleanup)
 
   const bindHost = resolveOCCdBindHost(options.bind)
-  bindOCCdStopTerminalAdmission(runtime.terminalUpdateAdmission)
   const rpc = createOCCdRuntimeRpcServer(
     runtime,
     runtimeUserDataPath,
@@ -292,6 +302,7 @@ export async function activateBackendRuntime(
     })
   )
   rpc.openCommittedAdmission()
+  await agentHookServer.openHeldIngress()
   worktreeRemovalLifetime.resume(() => runtime.finishInterruptedWorktreeRemovals())
   void import('../workspaces/removal/worktree-trash')
     .then(async ({ collectWorktreeTrashSweepRoots, sweepStaleWorktreeTrash }) =>

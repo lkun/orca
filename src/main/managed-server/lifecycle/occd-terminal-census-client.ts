@@ -1,5 +1,8 @@
 /** Unknown failures, including older hosts without census support, stay unverifiable and never mean zero live terminals. */
-import { OCCD_TERMINAL_CENSUS_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/occd-runtime-capabilities'
+import {
+  OCCD_MANAGED_STOP_FENCE_RUNTIME_CAPABILITY,
+  OCCD_TERMINAL_CENSUS_RUNTIME_CAPABILITY
+} from '../../../shared/remote-runtime/protocol/occd-runtime-capabilities'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import type { PairedRuntimeConnection } from '../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {
@@ -21,6 +24,7 @@ export type OCCdTerminalCensusRequestOptions = {
   releaseFinishedAutomationTerminals?: boolean
   /** Close the server's terminal admission this long before counting; 0 reopens it. */
   closeAdmissionForMs?: number
+  admissionFenceId?: string
 }
 
 /** Wake idle servers behind ensured tunnels; failed wake/tunnel stays unverifiable. */
@@ -74,7 +78,8 @@ export async function requestOCCdTerminalCensus(
         // Older servers safely omit both unsupported admission request and reply fields.
         ...(options.closeAdmissionForMs === undefined
           ? {}
-          : { closeAdmissionForMs: options.closeAdmissionForMs })
+          : { closeAdmissionForMs: options.closeAdmissionForMs }),
+        ...(options.admissionFenceId ? { admissionFenceId: options.admissionFenceId } : {})
       },
       timeoutMs,
       undefined,
@@ -84,6 +89,14 @@ export async function requestOCCdTerminalCensus(
           !status.result.capabilities?.includes(OCCD_TERMINAL_CENSUS_RUNTIME_CAPABILITY)
         ) {
           throw new Error('This host’s OCC server does not report a terminal census.')
+        }
+        if (
+          options.admissionFenceId &&
+          !status.result.capabilities?.includes(OCCD_MANAGED_STOP_FENCE_RUNTIME_CAPABILITY)
+        ) {
+          throw new Error(
+            'This host’s OCC server does not support a managed stop admission fence.'
+          )
         }
       },
       undefined,

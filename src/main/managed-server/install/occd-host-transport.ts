@@ -30,6 +30,8 @@ export type OCCdHostTransport = RemoteInstallTransport & {
   readonly occdLaunchEnv?: (
     launch: OCCdLaunchEnvRequest
   ) => Promise<readonly OCCdLaunchEnvEntry[]>
+  /** The same host with `signal` also cancelling every command; its cleanup transport stays uncancelled. */
+  readonly withOperationSignal?: (signal: AbortSignal) => OCCdHostTransport
   /** POSIX transport whose every host command first runs the fence statement. */
   readonly withCommandFence?: (fence: string) => OCCdHostTransport
 }

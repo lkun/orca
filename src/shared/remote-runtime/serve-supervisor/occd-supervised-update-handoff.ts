@@ -4,6 +4,7 @@ import type { OCCdHealth } from '../occd-distribution/occd-health-types'
 
 export const OCCD_REMOTE_DIRNAME = '.occ-remote'
 export const OCCD_PENDING_ACTIVATION_FILENAME = 'occd-pending-activation.json'
+export const OCCD_UPDATE_NOTICE_FILENAME = 'occd-update-notice.json'
 
 /** Version-stable slot files; a newer tarball's full manifest is unknown to an older supervisor. */
 export const OCCD_TARBALL_CORE_ARTIFACTS: readonly string[] = [
@@ -33,8 +34,21 @@ export type OCCdPendingActivationIntent = {
   incumbentPid: number
 }
 
+/** Left by the supervisor for whichever server runs next, so a client waiting on `targetVersion` learns it failed. */
+export type OCCdUpdateFailureNotice = {
+  schemaVersion: 1
+  failurePhase: 'install'
+  targetVersion: string
+  message: string
+  failedAt: string
+}
+
 export function occdPendingActivationPath(userDataPath: string): string {
   return join(userDataPath, OCCD_REMOTE_DIRNAME, OCCD_PENDING_ACTIVATION_FILENAME)
+}
+
+export function occdUpdateNoticePath(userDataPath: string): string {
+  return join(userDataPath, OCCD_REMOTE_DIRNAME, OCCD_UPDATE_NOTICE_FILENAME)
 }
 
 /** Parses the tarball's `VERSION` file; null means it is not one this build understands. */
@@ -124,6 +138,19 @@ export const OCC_SERVE_SUPERVISOR_IPC_ENV = 'OCC_SERVE_SUPERVISOR_IPC'
 export const OCC_SERVE_CANDIDATE_TXN_ENV = 'OCC_SERVE_CANDIDATE_TXN'
 export const OCCD_SUPERVISOR_IPC_VERSION = '1'
 const SUPERVISOR_MESSAGE_TYPE = 'occ:serve-supervisor'
+
+/** What this build's preflight declares about itself as an update candidate. */
+export const OCCD_CANDIDATE_COMMIT_PROOF = {
+  supervisorIpc: OCCD_SUPERVISOR_IPC_VERSION,
+  heldIngress: true
+} as const
+
+/** False for a build that would serve, or take agent work, before its cutover commits. */
+export function occdCandidateAwaitsCommit(
+  proof: { supervisorIpc: string; heldIngress: boolean } | undefined
+): boolean {
+  return proof?.supervisorIpc === OCCD_SUPERVISOR_IPC_VERSION && proof.heldIngress
+}
 
 /** What a bound candidate proves privately to its supervisor before any client can see it. */
 export type OCCdCandidateBound = {

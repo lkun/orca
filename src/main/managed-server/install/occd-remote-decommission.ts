@@ -9,23 +9,32 @@ import { sameOCCdActivationRecord } from '../activation/occd-activation-transact
 import { writeOCCdActivationTransaction } from '../activation/occd-activation-transaction-store'
 import { withOCCdActivationLock } from '../activation/occd-activation-lock'
 import { occdActivationFenceRefusal } from '../activation/occd-activation-fence-hold'
+import { runFencedStop } from '../activation/occd-fenced-stop'
 import {
   committedOCCdDecommissionRecord,
   createOCCdDecommissionTransaction,
   withOCCdDecommissionProcessExited,
   withOCCdDecommissionStopDispatched
 } from '../lifecycle/occd-decommission-transaction'
-import { readRemoteOCCdManagedStopTarget } from '../lifecycle/occd-managed-remote-stop'
+import {
+  createOCCdManagedStopRequest,
+  readRemoteOCCdManagedStopTarget
+} from '../lifecycle/occd-managed-remote-stop'
 import { settleOCCdDecommissionStop } from '../lifecycle/occd-decommission-stop'
 import type { OCCdSlotOptions } from '../activation/occd-recovery-slot'
 import type { OCCdDecommissionResult } from '../../../shared/remote-runtime/occd-lifecycle/occd-decommission'
-import type { OCCdTerminalCensus } from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import {
+  OCCD_UPDATE_ADMISSION_FENCE_MS,
+  type OCCdTerminalCensus
+} from '../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
+import type { OCCdTerminalCensusRequestOptions } from '../lifecycle/occd-terminal-census-client'
 
 type OCCdDecommissionOptions = OCCdSlotOptions & {
   /** Refuse if the host record changed since caller review. */
   record: OCCdActivationRecord
   /** Fresh census must prove no live or uncounted terminals. */
   census: OCCdTerminalCensus
+  fencedCensus?: (options: OCCdTerminalCensusRequestOptions) => Promise<OCCdTerminalCensus>
   now?: () => Date
 }
 
@@ -92,20 +101,58 @@ export async function decommissionRemoteOCCd(
         recordBefore: { ...record, active: activeVersion },
         now: now()
       })
-      await writeOCCdActivationTransaction(options, transaction)
-      lock.retainOnError()
-      const request = {
-        schemaVersion: 1 as const,
-        transactionId: transaction.transactionId,
-        ...target.context,
-        // Idle daemon retirement is best-effort; busy daemons retain their terminals.
-        retireIdleDaemon: true as const
+      const prepared = transaction
+      const prepare = () => writeOCCdActivationTransaction(options, prepared)
+      const stale = (): Refusal =>
+        refuse(
+          'unverifiable',
+          'occd_decommission_census_stale',
+          'The terminal count may have gone stale before stopping the server. Retry when ready.'
+        )
+      const dispatch = async (admissionDeadline?: number, stillFenced?: () => boolean) => {
+        lock.retainOnError()
+        const stopRequest = createOCCdManagedStopRequest(
+          target.context,
+          transaction.transactionId,
+          admissionDeadline
+        )
+        // Persist the exact request before the command may deliver it.
+        transaction = withOCCdDecommissionStopDispatched(prepared, stopRequest, now())
+        await writeOCCdActivationTransaction(options, transaction)
+        if (stillFenced && !stillFenced()) {
+          await prepare()
+          return { state: 'stale' as const }
+        }
+        return settleOCCdDecommissionStop(options, stopRequest, stillFenced)
       }
-      // Journal exact stop intent before dispatch so recovery can settle the same request.
-      transaction = withOCCdDecommissionStopDispatched(transaction, request, now())
-      await writeOCCdActivationTransaction(options, transaction)
-
-      const settlement = await settleOCCdDecommissionStop(options, request)
+      let settlement: Awaited<ReturnType<typeof dispatch>>
+      const count = options.fencedCensus
+      if (target.fencedManagedStop && count) {
+        const fenced = await runFencedStop({
+          admissionFenceId: transaction.transactionId,
+          recountCensus: (admissionFenceId) =>
+            count({ admissionFenceId, closeAdmissionForMs: OCCD_UPDATE_ADMISSION_FENCE_MS }),
+          releaseIncumbentAdmission: async (admissionFenceId) => {
+            await count({ admissionFenceId, closeAdmissionForMs: 0 })
+          },
+          now: () => now().getTime(),
+          refuse: (recount) => censusRefusal(recount) ?? fencedCensusRefusal(recount),
+          prepare,
+          stale,
+          stop: (stillFenced, deadline) => dispatch(deadline, stillFenced),
+          stopMayHaveBeenSent: (result) => result.state === 'unsettled' || result.state === 'exited'
+        })
+        if ('refused' in fenced) {
+          return fenced.refused
+        }
+        settlement = fenced.stopped
+      } else {
+        await prepare()
+        settlement = await dispatch()
+      }
+      if (settlement.state === 'stale') {
+        return stale()
+      }
       if (settlement.state === 'withdrawn') {
         return refuse(settlement.verdict, 'occd_decommission_stop_withdrawn', settlement.reason)
       }
@@ -127,4 +174,22 @@ export async function decommissionRemoteOCCd(
       return refuse('unverifiable', refusal.code, refusal.reason)
     }
   )
+}
+
+function fencedCensusRefusal(census: OCCdTerminalCensus): Refusal | null {
+  if (!census.admissionClosedUntil || census.chatSessions == null) {
+    return refuse(
+      'unverifiable',
+      'occd_decommission_census_unavailable',
+      'The server could not fence new launches and count live work. Retry when the host answers.'
+    )
+  }
+  if (census.chatSessions > 0) {
+    return refuse(
+      'live',
+      'occd_decommission_chats_running',
+      'Chats are still running on this host. Close them before decommissioning the server.'
+    )
+  }
+  return null
 }

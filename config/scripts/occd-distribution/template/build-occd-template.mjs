@@ -25,6 +25,7 @@ import {
   occdTemplateTargetFilenames
 } from '../../../../src/shared/remote-runtime/occd-distribution/occd-artifacts.ts'
 import {
+  isOCCdNativeBinaryArtifact,
   occdStandaloneTemplateCommonFilenames,
   occdStandaloneTemplateTargetFilenames
 } from '../../../../src/shared/remote-runtime/occd-distribution/occd-standalone-artifacts.ts'
@@ -46,6 +47,7 @@ import { runProcess } from '@occ/process-host'
 import { verifyPackagedOCCdTemplate } from './verify-packaged-occd-template.cjs'
 import { readOCCdMobileWebAssetFilenames } from '../server-bundle/occd-mobile-web-bundle.mjs'
 import { assertNotDarkBuild, darkBuildMarkers } from '../../../dark-build-switches.cjs'
+import { verifyNativeBinaryFormat } from '../../native-build/native-binary-format.mjs'
 
 const root = resolve(import.meta.dirname, '../../../..')
 const outputDir = join(root, 'out', 'occd-template')
@@ -64,7 +66,9 @@ function sha256(path) {
 }
 
 const isStandaloneBunMode =
-  process.argv.includes('--standalone-bun') || process.env.OCC_OCCD_STANDALONE_BUN === '1'
+  process.argv.includes('--standalone-bun') ||
+  process.env.OCC_OCCD_STANDALONE_BUN === '1' ||
+  process.env.OCC_OCCD_STANDALONE_BUN === 'true'
 
 function prebuiltSlotsDir() {
   const index = process.argv.indexOf('--prebuilt-slots-dir')
@@ -135,17 +139,23 @@ async function buildTargetPackagesInParallel(targets, concurrency = 4) {
 function stageTarget(target, packageDir) {
   const destination = join(outputDir, OCCD_TEMPLATE_TARGETS_DIR, target)
   const files = {}
+  const [targetPlatform, targetArch, targetLibc] = target.split('-')
+  const formatOptions = targetLibc ? { libc: targetLibc } : {}
   const targetFilenames = isStandaloneBunMode
     ? occdStandaloneTemplateTargetFilenames(target)
     : occdTemplateTargetFilenames(target)
   for (const filename of targetFilenames) {
     const staged = join(destination, ...filename.split('/'))
-    copy(join(packageDir, ...filename.split('/')), staged, isOCCdExecutableArtifact(filename))
+    const executable = isOCCdExecutableArtifact(filename)
+    copy(join(packageDir, ...filename.split('/')), staged, executable)
+    if (isOCCdNativeBinaryArtifact(filename)) {
+      verifyNativeBinaryFormat(staged, targetPlatform, targetArch, formatOptions)
+    }
     files[filename] = sha256(staged)
   }
   const browserName = occdAgentBrowserNativeName(
-    target.split('-')[0],
-    target.split('-')[1],
+    targetPlatform,
+    targetArch,
     target.endsWith('-musl') ? 'musl' : 'glibc'
   )
   const browserSource = join(packageDir, browserName)
@@ -154,6 +164,7 @@ function stageTarget(target, packageDir) {
   }
   const browserDestination = join(destination, browserName)
   copy(browserSource, browserDestination, true)
+  verifyNativeBinaryFormat(browserDestination, targetPlatform, targetArch, formatOptions)
   return { files, browserName, browserSha256: sha256(browserDestination) }
 }
 

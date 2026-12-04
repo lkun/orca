@@ -48,8 +48,8 @@ export function initializeNewOCCProfileState(
       false
     )
     const initialState = createInitialHomeWorkspaceState(
-      cohorts.seedWorktreeCardStyle(
-        cohorts.seedDeleteOCCChatsWithWorkspace(initial, undefined),
+      cohorts.seedDeleteOCCChatsWithWorkspace(
+        cohorts.seedWorktreeCardStyle(initial, undefined),
         undefined
       )
     )

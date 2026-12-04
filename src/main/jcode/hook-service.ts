@@ -16,6 +16,7 @@ import {
 } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildWindowsHookEnvironmentGuardLines,
   POSIX_HOOK_STDIN_DRAIN_COMMAND,
   WINDOWS_HOOK_STDIN_DRAIN_COMMAND
@@ -40,25 +41,26 @@ import {
 function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     // Windows stdin is drained or null; post JCODE_HOOK_PAYLOAD through a temp file instead.
-    const payloadFile = '%OCC_JCODE_PAYLOAD_FILE%'
+    const payloadFile = '!OCC_JCODE_PAYLOAD_FILE!'
     return [
       '@echo off',
-      // Delayed expansion keeps JSON quotes and & out of cmd parsing.
-      'setlocal EnableDelayedExpansion',
+      'setlocal DisableDelayedExpansion',
       // Refresh endpoint credentials for PTYs surviving an OCC restart.
-      'if defined OCC_AGENT_HOOK_ENDPOINT if exist "%OCC_AGENT_HOOK_ENDPOINT%" call "%OCC_AGENT_HOOK_ENDPOINT%" 2>nul',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       // Guard before reading: abandoned Windows stdin can hang forever outside OCC (#11549).
       ...buildWindowsHookEnvironmentGuardLines(),
       // Drain pre_tool input before POST so jcode cannot block writing a payload larger than the pipe.
       `if "%JCODE_HOOK_EVENT%"=="pre_tool" ${WINDOWS_HOOK_STDIN_DRAIN_COMMAND}`,
       `set "OCC_JCODE_PAYLOAD_FILE=%TEMP%\\occ-jcode-hook-%RANDOM%%RANDOM%.json"`,
+      // Delayed expansion keeps JSON quotes and & out of cmd parsing.
+      'setlocal EnableDelayedExpansion',
       `>"${payloadFile}" echo(!JCODE_HOOK_PAYLOAD!`,
       // Input redirection avoids spawning cmd's extra pipeline shells on every event.
-      `<"${payloadFile}" ${buildWindowsAgentHookPostCommand('jcode', [
+      buildWindowsAgentHookPostCommand({ delayedExpansion: 'jcode', stdinFile: payloadFile }, [
         '  --data-urlencode "hook_event_name=%JCODE_HOOK_EVENT%" ^',
         '  --data-urlencode "session_id=%JCODE_HOOK_SESSION_ID%" ^',
-        '  --data-urlencode "cwd=%JCODE_HOOK_CWD%" ^'
-      ])}`,
+        '  --data-urlencode "cwd=!JCODE_HOOK_CWD!" ^'
+      ]),
       `del "${payloadFile}" 2>nul`,
       'exit /b 0',
       ''

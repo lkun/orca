@@ -1,4 +1,5 @@
 // RPC readiness cannot prove terminal health; cross the daemon socket boundary for its own self-test.
+import { isBunCompiledExecutable } from '../../../shared/runtime/bun-compiled-executable'
 import { hashOCCdLauncher } from '../../../shared/remote-runtime/occd-distribution/occd-build-identity'
 import { confirmPtyProcessCeiling } from '../../../shared/terminal/pty/native-process/pty-process-ceiling-state'
 import process from 'node:process'
@@ -32,11 +33,12 @@ type PtySelfTest = {
 
 /** Hash launcher contents: inherited version strings cannot prove that rollback replaced a build. */
 export function computeOCCdBuildHash(entryPath = process.argv[1]): string {
-  if (!entryPath) {
+  const targetPath = isBunCompiledExecutable(entryPath) ? process.execPath : entryPath
+  if (!targetPath) {
     return 'unknown'
   }
   try {
-    return hashOCCdLauncher(entryPath)
+    return hashOCCdLauncher(targetPath)
   } catch {
     return 'unknown'
   }
@@ -116,6 +118,7 @@ export async function collectOCCdHealth(
     terminalDaemon: await collectTerminalDaemonHealth(),
     ...(profileStateAuthority ? { profileStateAuthority } : {}),
     stopRequests: OCCD_STOP_REQUESTS_CAPABILITY,
+    fencedManagedStop: true,
     ...(previousIdleStop !== undefined ? { previousIdleStop } : {}),
     previousUnexpectedExit: occdPreviousUnexpectedExit()
   }

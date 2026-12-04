@@ -204,7 +204,7 @@ export async function quiesceInterruptedOCCdSlot(
   return 'exited'
 }
 
-async function dataRootOwnerAdmission(
+export async function dataRootOwnerAdmission(
   options: OCCdSlotOptions,
   remoteDir: string
 ): Promise<OCCdInitialActivationAdmission> {

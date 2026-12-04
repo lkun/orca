@@ -2,6 +2,7 @@ import type {
   OCCdManagedPendingMigrationRow,
   OCCdManagedRuntimeStatus
 } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-managed-runtime'
+import { countOCCdTerminals } from '../../../../../../shared/remote-runtime/occd-lifecycle/occd-terminal-census'
 import type { OCCdMigrationBlocker } from '../../../../../../shared/occd-migration/occd-migration-preflight'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -55,7 +56,8 @@ export function terminalCensusLabel(
   terminals: OCCdManagedRuntimeStatus['terminals'],
   t: Translate = translate
 ): string {
-  if (terminals.liveSessions === null) {
+  const count = countOCCdTerminals(terminals)
+  if (count === null) {
     return t(
       'auto.components.settings.managedServers.terminals.unknown',
       'Running terminals: unknown'
@@ -64,7 +66,7 @@ export function terminalCensusLabel(
   return t(
     'auto.components.settings.managedServers.terminals.count',
     'Running terminals: {{count}}',
-    { count: terminals.liveSessions }
+    { count }
   )
 }
 
@@ -215,7 +217,7 @@ export function managedServerOutcomeLabel(
   if (result.verdict === 'live' || LIVE_TERMINAL_CODES.has(code)) {
     return t(
       'auto.components.settings.managedServers.outcome.live',
-      'Not done: terminals on this server are still running. Close them and try again.'
+      'Not done: terminals or kept chats on this server are still active. Close them and try again.'
     )
   }
   if (result.verdict === 'unverifiable' || UNVERIFIABLE_CODES.has(code)) {

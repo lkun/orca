@@ -14,8 +14,14 @@ import {
   withStaleOCCdActivationRecoveryLock
 } from './occd-activation-lock'
 import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
-import { ensureOCCdSlotServing, resolveOCCdSlotIdentity } from './occd-recovery-slot'
+import {
+  dataRootOwnerAdmission,
+  ensureOCCdSlotServing,
+  occdSlotDir,
+  resolveOCCdSlotIdentity
+} from './occd-recovery-slot'
 import { reconcileOCCdDecommission } from '../lifecycle/occd-decommission-recovery'
+import { recoverFencedOCCdStop } from '../lifecycle/occd-decommission-stop'
 import {
   recoverOCCdIncumbent,
   type OCCdIncumbentRecoveryOptions
@@ -97,9 +103,38 @@ async function reconcileOCCdTransaction(
   options: OCCdActivationRecoveryOptions,
   transaction: OCCdActivationTransaction
 ): Promise<OCCdActivationRecoveryResult> {
+  // Whatever the journal decides next, the child of the lost supervisor must not keep the profile.
+  const candidateStop =
+    transaction.operation === 'activate' && transaction.candidateProcess
+      ? await options.stopForegroundCandidate?.(transaction.candidateProcess)
+      : undefined
   const plan = planOCCdTransactionRecovery(transaction, await readOCCdActivationRecord(options))
   if (plan.action === 'refuse') {
     return { outcome: 'refused', verdict: 'unverifiable', code: plan.code, reason: plan.reason }
+  }
+  if (plan.action === 'undo' && transaction.operation === 'rollback' && transaction.stopRequest) {
+    const stop = await recoverFencedOCCdStop(options, transaction.stopRequest)
+    if (stop.state === 'unsettled') {
+      return {
+        outcome: 'refused',
+        verdict: stop.verdict,
+        code: 'occd_recovery_rollback_stop_unsettled',
+        reason: stop.reason
+      }
+    }
+    // Recovery resumes the incumbent without applying the older snapshot.
+    if (options.skipIncumbentLaunch) {
+      return {
+        outcome: 'recovered',
+        resolution: 'restored-incumbent',
+        activeVersion: transaction.incumbentVersion,
+        readiness: null
+      }
+    }
+    return reconcileOCCdDecommission(options, {
+      action: 'keep-serving',
+      version: transaction.incumbentVersion
+    })
   }
   if (
     plan.action === 'confirm-decommissioned' ||
@@ -108,13 +143,27 @@ async function reconcileOCCdTransaction(
   ) {
     return reconcileOCCdDecommission(options, plan)
   }
-  if (plan.action === 'finish-commit') {
-    await writeOCCdActivationRecord(options, plan.record)
-  }
   if (plan.action === 'stabilize-committed' || plan.action === 'finish-commit') {
     const activeVersion = plan.action === 'finish-commit' ? plan.record.active : plan.activeVersion
     if (!activeVersion) {
       throw new Error('The committed activation record has no active version.')
+    }
+    if (candidateStop && candidateStop !== 'exited') {
+      // The undo path proves ownership when it quiesces; a committed slot must not be started on less.
+      const owner = await dataRootOwnerAdmission(options, occdSlotDir(options, activeVersion))
+      if (owner.decision !== 'proceed') {
+        return {
+          outcome: 'refused',
+          verdict: 'unverifiable',
+          code: owner.code,
+          reason:
+            `The committed server ${activeVersion} was not started: its journaled process could ` +
+            `not be confirmed stopped (${candidateStop}) and the profile still has an owner. ${owner.reason}`
+        }
+      }
+    }
+    if (plan.action === 'finish-commit') {
+      await writeOCCdActivationRecord(options, plan.record)
     }
     return {
       outcome: 'recovered',
@@ -156,7 +205,9 @@ async function reconcileOCCdTransaction(
       ? await resolveOCCdSlotIdentity(options, plan.activeVersion)
       : ((await options.fallbackIncumbent?.()) ?? null),
     restoreState: plan.restoreState,
-    launchedFromState: plan.launchedFromState
+    launchedFromState: plan.launchedFromState,
+    candidateProcess:
+      transaction.operation === 'activate' ? transaction.candidateProcess : undefined
   })
   return recovery.outcome === 'refused'
     ? { ...recovery, ...(launchFailure ? { launchFailure } : {}) }

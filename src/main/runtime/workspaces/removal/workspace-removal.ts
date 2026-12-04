@@ -171,7 +171,8 @@ export abstract class OCCRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           repo!.path,
           removalTarget.path,
           force,
-          localWorktreeGitOptions
+          localWorktreeGitOptions,
+          Boolean(removedMeta)
         )
         if (!registeredWorktree) {
           return mods.removeRuntimeUnregisteredWorktree({
@@ -228,6 +229,7 @@ export abstract class OCCRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             registeredWorktree.head,
             removedPushTarget
           )
+          mods.clearFailedWorktreeRemovalRecord(removalTarget.id)
           await purgeRemovedWorktree()
           this.notifyWorktreesChanged(repo!.id)
           return removalResult ?? {}

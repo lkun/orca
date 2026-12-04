@@ -26,17 +26,23 @@ export const OCCdManagedStopInstanceSchema = lazyZodSchema(() =>
   })
 )
 
-// Older slots drop newer optional request fields rather than refuse the stop.
+// A distinct version prevents an older reader from dropping the fence when it recovers a request.
 export const OCCdManagedStopRequestSchema = lazyZodSchema(() =>
-  z.object({
-    schemaVersion: z.literal(1),
-    transactionId: z.uuid(),
-    version: z.string().min(1).max(255),
-    runtimeId: z.string().min(1).max(255),
-    instance: OCCdManagedStopInstanceSchema,
-    /** Best effort: also retire the terminal daemon if it is provably idle. Never blocks the stop. */
-    retireIdleDaemon: z.literal(true).optional()
-  })
+  z
+    .object({
+      schemaVersion: z.union([z.literal(1), z.literal(2)]),
+      transactionId: z.uuid(),
+      version: z.string().min(1).max(255),
+      runtimeId: z.string().min(1).max(255),
+      instance: OCCdManagedStopInstanceSchema,
+      /** Host-clock expiry of the census admission fence owned by this transaction. */
+      admissionDeadline: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+      /** Best effort: also retire the terminal daemon if it is provably idle. Never blocks the stop. */
+      retireIdleDaemon: z.literal(true).optional()
+    })
+    .refine(
+      (request) => (request.schemaVersion === 2) === (request.admissionDeadline !== undefined)
+    )
 )
 
 export type OCCdManagedStopInstance = z.infer<typeof OCCdManagedStopInstanceSchema>
@@ -51,7 +57,7 @@ export function occdManagedStopRequestKey(request: OCCdManagedStopRequest): stri
 /** What a stopping occd must match before a managed request may stop it. */
 export type OCCdManagedStopContext = Omit<
   OCCdManagedStopRequest,
-  'schemaVersion' | 'transactionId'
+  'schemaVersion' | 'transactionId' | 'admissionDeadline'
 >
 
 const STOP_VERDICTS = ['live', 'unverifiable', 'exited'] as const

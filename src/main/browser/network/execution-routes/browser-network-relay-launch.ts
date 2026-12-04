@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import { relayBundleCandidates } from '../../../wsl/execution/relay-bundle-paths'
 import { withWslGuestLauncherRevision } from '../../../wsl/execution/wsl-guest-launcher-revision'
-import { occdPosixNodeRuntimeGlobs } from '../../../managed-server/install/occd-node-runtime-globs'
+import {
+  occdPosixNodeRuntimeGlobs,
+  occdPosixStandaloneBinaryGlobs
+} from '../../../managed-server/install/occd-node-runtime-globs'
 import {
   WSL_BROWSER_NETWORK_RELAY_BUNDLE_NAME,
   WSL_BROWSER_NETWORK_RELAY_NO_NODE_EXIT_CODE,
@@ -62,8 +65,9 @@ function relayDir(homeDir: string, version: string): string {
 
 /** launch.sh finds its own directory, so one script serves every host's relay home. */
 export function buildBrowserNetworkRelayLaunchScript(version: string): string {
-  // A host may have no system node but usually has occd's pinned runtime.
+  // A host may have no system node; fall back to occd's pinned Node or standalone Bun binary.
   const [occdRuntime, occdMachineRuntimes] = occdPosixNodeRuntimeGlobs()
+  const [standaloneSlots, machineStandaloneSlots] = occdPosixStandaloneBinaryGlobs()
   return [
     '#!/bin/sh',
     'd="${0%/*}"',
@@ -77,8 +81,15 @@ export function buildBrowserNetworkRelayLaunchScript(version: string): string {
     '    break',
     '  fi',
     'done',
-    `[ -n "$n" ] || exit ${WSL_BROWSER_NETWORK_RELAY_NO_NODE_EXIT_CODE}`,
-    `exec "$n" "$d/${WSL_BROWSER_NETWORK_RELAY_BUNDLE_NAME}"`,
+    `if [ -n "$n" ]; then exec "$n" "$d/${WSL_BROWSER_NETWORK_RELAY_BUNDLE_NAME}"; fi`,
+    'unset BUN_OPTIONS',
+    `for c in ${standaloneSlots} ${machineStandaloneSlots}; do`,
+    '  [ -n "$c" ] && [ -x "$c" ] || continue',
+    `  if BUN_BE_BUN=1 "$c" --config=/dev/null --no-env-file -e 'process.exit(Number(process.versions.node.split(".")[0])>=18?0:1)' 2>/dev/null; then`,
+    `    exec env BUN_BE_BUN=1 "$c" --config=/dev/null --no-env-file "$d/${WSL_BROWSER_NETWORK_RELAY_BUNDLE_NAME}"`,
+    '  fi',
+    'done',
+    `exit ${WSL_BROWSER_NETWORK_RELAY_NO_NODE_EXIT_CODE}`,
     ''
   ].join('\n')
 }

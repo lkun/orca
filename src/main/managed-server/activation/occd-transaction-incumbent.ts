@@ -1,5 +1,6 @@
 import type { OCCdActivationLockControl } from './occd-activation-lock'
 import type { OCCdSnapshotVerdict } from './occd-activation-transaction'
+import type { OCCdCandidateProcess } from './occd-foreground-candidate-process'
 import { occdStopFreedTheHost } from '../install/occd-remote-process-control'
 import { withoutAbortSignal } from '../install/occd-remote-runtime-control'
 import {
@@ -9,7 +10,10 @@ import {
   type OCCdSlotIdentity,
   type OCCdSlotOptions
 } from './occd-recovery-slot'
-import { recoverOCCdIncumbent } from './occd-incumbent-recovery'
+import {
+  recoverOCCdIncumbent,
+  type OCCdIncumbentRecoveryOptions
+} from './occd-incumbent-recovery'
 import { errorMessage } from '../../../shared/errors/error-message'
 
 /** Return null on proven exit; otherwise retain the fence when a delivered stop may still change the host. */
@@ -52,7 +56,7 @@ export async function restartAfterSnapshotFailure(
 
 /** Restore changed state and incumbent only after both slots prove exit; refusal retains the fence. */
 export async function putTransactionIncumbentBack(
-  options: OCCdSlotOptions,
+  options: OCCdIncumbentRecoveryOptions,
   lock: OCCdActivationLockControl,
   input: {
     transactionStartedAt: string
@@ -60,12 +64,15 @@ export async function putTransactionIncumbentBack(
     incumbent: OCCdSlotIdentity | null
     restoreState: OCCdSnapshotVerdict | null
     launchedFromState?: OCCdSnapshotVerdict | null
-  }
+    candidateProcess?: OCCdCandidateProcess
+  },
+  /** False when the caller saw only its own child exit: the slots are then probed again. */
+  slotsProvenExited = true
 ): Promise<string | null> {
   try {
     const recovery = await recoverOCCdIncumbent(withoutAbortSignal(options), {
       ...input,
-      slotsProvenExited: true
+      slotsProvenExited
     })
     if (recovery.outcome === 'refused') {
       lock.retain()
